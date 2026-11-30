@@ -57,7 +57,13 @@ const definition: swaggerJSDoc.OAS3Definition = {
             '',
             '**Validación:** si el cuerpo o los parámetros no pasan el schema, el middleware `validate` responde **404** con `Datos invalidos` y `details`.',
             '',
-            '**Request id:** toda respuesta trae la cabecera `X-Request-Id` (se respeta la que envíes).'
+            '**Request id:** toda respuesta trae la cabecera `X-Request-Id` (se respeta la que envíes).',
+            '',
+            '**Archivos:** fotos del proveedor en bucket privado; lectura pública por URL firmada, escritura con JWT (dueño o admin). Errores con `code`: `FILE_REQUIRED` (400), `FILE_TOO_LARGE` (413), `INVALID_FILE_TYPE` (422).',
+            '',
+            '**Servicios externos:** `POST /suppliers/{id}/geocode` usa Nominatim. Falla → `EXTERNAL_SERVICE_ERROR` con 503 (timeout/caído/429/5xx) o 502 (respuesta inválida).',
+            '',
+            '**Tiempo real:** Socket.IO en el mismo host (`booking:created`, `booking:updated`, `booking:join`). No es REST, por eso no aparece aquí: ver README → Tiempo real.'
         ].join('\n')
     },
     servers: [{ url: '/api', description: 'Este servidor' }],
@@ -68,7 +74,8 @@ const definition: swaggerJSDoc.OAS3Definition = {
         { name: 'Proveedores' },
         { name: 'Servicios' },
         { name: 'Bookings', description: 'Solicitudes de servicio (todas requieren JWT)' },
-        { name: 'Reviews', description: 'Reseñas de bookings completadas' }
+        { name: 'Reviews', description: 'Reseñas de bookings completadas' },
+        { name: 'Archivos', description: 'Fotos de trabajos del proveedor (bucket privado, lectura por URL firmada)' }
     ],
     components: {
         securitySchemes: {
@@ -215,10 +222,43 @@ const definition: swaggerJSDoc.OAS3Definition = {
                     descripcion: { type: 'string', example: 'Plomero con 10 años de experiencia' },
                     experienciaAnios: { type: 'number', minimum: 0, example: 10 },
                     zonaCobertura: { type: 'array', items: { type: 'string' }, example: ['Centro', 'Zapopan'] },
-                    fotosTrabajos: { type: 'array', items: { type: 'string' } },
+                    fotosTrabajos: { type: 'array', items: { type: 'string' }, deprecated: true, description: 'Heredado (URLs libres). Las fotos subidas van en `fotos`.' },
                     disponible: { type: 'boolean', example: true },
                     isDeleted: { type: 'boolean' },
+                    ubicacion: {
+                        type: 'object',
+                        nullable: true,
+                        description: 'Solo la llena POST /suppliers/{id}/geocode (Nominatim). Ausente si nunca se geocodificó.',
+                        properties: {
+                            lat: { type: 'number', example: 20.7236 },
+                            lng: { type: 'number', example: -103.3848 },
+                            displayName: { type: 'string', example: 'Zapopan, Jalisco, México' },
+                            query: { type: 'string', example: 'Centro, Zapopan' },
+                            geocodedAt: { type: 'string', format: 'date-time' }
+                        }
+                    },
+                    fotos: {
+                        type: 'array',
+                        description: 'Solo en GET /suppliers/{id}. Fotos subidas, más recientes primero.',
+                        items: { $ref: '#/components/schemas/File' }
+                    },
                     ...timestamps
+                }
+            },
+            File: {
+                type: 'object',
+                properties: {
+                    _id: objectId,
+                    originalName: { type: 'string', example: 'cocina-terminada.jpg' },
+                    mimeType: { type: 'string', enum: ['image/jpeg', 'image/png', 'image/webp'] },
+                    size: { type: 'integer', example: 184320 },
+                    owner: { ...objectId, description: 'Usuario que subió el archivo' },
+                    supplier: objectId,
+                    createdAt: { type: 'string', format: 'date-time' },
+                    url: {
+                        type: 'string', format: 'uri', nullable: true,
+                        description: 'URL firmada (15 min) del bucket privado. null si el storage no está configurado.'
+                    }
                 }
             },
             ProveedorInput: {
@@ -405,7 +445,14 @@ const definition: swaggerJSDoc.OAS3Definition = {
             NotFound: jsonResponse('No existe, está eliminado o no tienes acceso', '#/components/schemas/Error'),
             ValidationFailed: jsonResponse('Datos inválidos (middleware validate; responde 404)', '#/components/schemas/ValidationError'),
             ServerError: jsonResponse('Error interno', '#/components/schemas/ServerError'),
-            EmailNotVerified: jsonResponse('Rol sin permiso, o `code: EMAIL_NOT_VERIFIED` si el correo no está verificado', '#/components/schemas/ErrorWithCode')
+            EmailNotVerified: jsonResponse('Rol sin permiso, o `code: EMAIL_NOT_VERIFIED` si el correo no está verificado', '#/components/schemas/ErrorWithCode'),
+            FileRequired: jsonResponse('`code: FILE_REQUIRED` (falta el archivo en el campo `file` o hay más de uno) o `INVALID_UPLOAD` (multipart mal formado)', '#/components/schemas/ErrorWithCode'),
+            FileTooLarge: jsonResponse('`code: FILE_TOO_LARGE`: supera MAX_FILE_SIZE_BYTES', '#/components/schemas/ErrorWithCode'),
+            InvalidFileType: jsonResponse('`code: INVALID_FILE_TYPE`: el contenido no es JPEG, PNG ni WEBP', '#/components/schemas/ErrorWithCode'),
+            StorageFailed: jsonResponse('`code: STORAGE_OPERATION_FAILED`: falló S3/R2', '#/components/schemas/ErrorWithCode'),
+            StorageNotConfigured: jsonResponse('`code: STORAGE_NOT_CONFIGURED`: faltan variables de S3/R2', '#/components/schemas/ErrorWithCode'),
+            ExternalServiceInvalid: jsonResponse('`code: EXTERNAL_SERVICE_ERROR`: el servicio externo respondió algo inválido (no JSON, forma inesperada, 4xx)', '#/components/schemas/ErrorWithCode'),
+            ExternalServiceUnavailable: jsonResponse('`code: EXTERNAL_SERVICE_ERROR`: el servicio externo no respondió a tiempo, está caído, devolvió 5xx o limitó la tasa (429)', '#/components/schemas/ErrorWithCode')
         }
     }
 };

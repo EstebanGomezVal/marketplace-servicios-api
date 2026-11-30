@@ -6,6 +6,7 @@ import { connect } from 'mongoose';
 import { logger } from './config/logger';
 import app from './app';
 import { setupPassport } from './config/passport';
+import { initRealtime } from './realtime';
 
 const log = logger.child({ module: 'server' });
 
@@ -34,6 +35,9 @@ if (!process.env.JWT_SECRET) {
         const server = app.listen(port, () => {
             log.info({ port, logLevel: logger.level }, `App is running on http://localhost:${port}/`);
         });
+
+        // Socket.IO comparte el mismo servidor HTTP/puerto que la API
+        initRealtime(server);
 
         server.on('error', (err) => {
             log.error({ err }, 'Error del servidor HTTP');

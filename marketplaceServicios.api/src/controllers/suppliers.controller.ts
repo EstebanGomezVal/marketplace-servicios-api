@@ -1,7 +1,10 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
+import { geocode } from '../services/geocode.client';
+import type { GeocodeSupplierInput } from '../schemas/Geocode.schema';
 import proveedorModel from '../models/Proveedor.model';
 import servicioModel from '../models/offering.model';
 import { httpStatus } from '../constants/httpsNumbers';
+import { listSupplierPhotos } from '../services/files.service';
 
 export const obtenerProveedores = async (_req: Request, res: Response) => {
   try {
@@ -28,7 +31,10 @@ export const obtenerProveedorPorId = async (req: Request, res: Response) => {
       return;
     }
 
-    res.status(httpStatus.SUCCESFUL).json(proveedor);
+    // Fotos de trabajos: privadas en el bucket, con URL firmada de 15 min (null si no hay storage)
+    const fotos = await listSupplierPhotos(proveedor._id);
+
+    res.status(httpStatus.SUCCESFUL).json({ ...proveedor.toJSON(), fotos });
   } catch {
     res.status(httpStatus.NOT_FOUND).json({
       error: { message: 'Proveedor no encontrado' }
@@ -137,5 +143,67 @@ export const eliminarProveedor = async (req: Request, res: Response) => {
     res.status(httpStatus.Object_ELIMINATED).send();
   } catch {
     res.status(httpStatus.SERVER_ERROR).json({ error: { message: 'Error interno' } });
+  }
+};
+
+// POST /suppliers/:id/geocode  (dueño o admin)
+// Geocodifica con Nominatim (geocode.client) y guarda proveedor.ubicacion.
+// Texto: body.query, o si no viene "<primera zonaCobertura>, <ciudad del usuario>".
+// Fallo del servicio externo → ExternalServiceError → errorHandler (502/503 EXTERNAL_SERVICE_ERROR).
+export const geocodificarProveedor = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const proveedor = await proveedorModel
+      .findOne({ _id: req.params.id, isDeleted: { $ne: true } })
+      .populate<{ usuario: { ciudad?: string } | null }>('usuario', 'ciudad');
+
+    if (!proveedor) {
+      res.status(httpStatus.NOT_FOUND).json({ error: { message: 'Proveedor no encontrado' } });
+      return;
+    }
+
+    const query =
+      (req.body as GeocodeSupplierInput)?.query ??
+      [proveedor.zonaCobertura?.[0], proveedor.usuario?.ciudad]
+        .map((s) => s?.trim())
+        .filter(Boolean)
+        .join(', ');
+
+    if (!query) {
+      res.status(httpStatus.REQUEST_ERROR).json({
+        error: {
+          message: 'No hay qué geocodificar: envía "query" o registra una zona de cobertura o ciudad',
+          code: 'GEOCODE_QUERY_REQUIRED'
+        }
+      });
+      return;
+    }
+
+    const result = await geocode(query);
+    if (!result) {
+      res.status(422).json({
+        error: { message: 'No se encontró la ubicación indicada', code: 'GEOCODE_NO_RESULTS' }
+      });
+      return;
+    }
+
+    const actualizado = await proveedorModel
+      .findByIdAndUpdate(
+        proveedor._id,
+        {
+          ubicacion: {
+            lat: result.lat,
+            lng: result.lon,
+            displayName: result.displayName,
+            query,
+            geocodedAt: new Date()
+          }
+        },
+        { new: true, runValidators: true }
+      )
+      .populate('usuario', 'nombre apellido correo telefono ciudad fotoPerfil rol');
+
+    res.status(httpStatus.SUCCESFUL).json(actualizado);
+  } catch (err) {
+    next(err);
   }
 };

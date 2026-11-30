@@ -30,6 +30,7 @@ export const requestContext = new AsyncLocalStorage<RequestContext>();
 const SENSITIVE_KEYS = [
     'password', 'newPassword', 'confirmar', 'pass',
     'token', 'tokenHash', 'accessToken', 'refreshToken', 'jwt', 'secret', 'clientSecret',
+    'accessKeyId', 'secretAccessKey', 'sessionToken', // credenciales de S3/R2
     'authorization', 'cookie', 'cookies', 'set-cookie',
     // Los errores de express.json() traen el cuerpo crudo (podría tener una contraseña)
     'body'
