@@ -11,61 +11,67 @@ interface JwtPayload {
   rol?: string;
 }
 
-const getToken = (req: Request): string | null => {
-  const authHeader = req.headers.authorization;
+// Bearer primero, luego la cookie "token". Compartido con el handshake de Socket.IO.
+export const extractToken = (authHeader: string | undefined, cookieToken: string | undefined): string | null => {
   if (authHeader?.startsWith('Bearer ')) {
     return authHeader.slice(7).trim();
   }
-  const cookieToken = (req as Request & { cookies?: { token?: string } }).cookies?.token;
   if (cookieToken) return cookieToken;
   return null;
+};
+
+const getToken = (req: Request): string | null =>
+  extractToken(
+    req.headers.authorization,
+    (req as Request & { cookies?: { token?: string } }).cookies?.token
+  );
+
+export type AuthResult =
+  | { ok: true; user: { id: string; rol: Rol } }
+  | { ok: false; message: string };
+
+/*
+ * Validación del JWT compartida por requireAuth (HTTP) y el handshake de Socket.IO.
+ * Verifica firma/expiración y que el usuario exista y no esté eliminado.
+ * Puede lanzar si falla la base de datos.
+ */
+export const resolveUserFromToken = async (token: string | null | undefined): Promise<AuthResult> => {
+  if (!token) return { ok: false, message: 'Token no proporcionado' };
+
+  const secret = process.env.JWT_SECRET || 'secreto_temporal';
+  let payload: JwtPayload;
+
+  try {
+    payload = jwt.verify(token, secret) as JwtPayload;
+  } catch {
+    return { ok: false, message: 'Token inválido o expirado' };
+  }
+
+  const userId = payload.id ?? payload.sub;
+  if (!userId) return { ok: false, message: 'Token inválido' };
+
+  const usuario = await usuarioModel.findById(userId).select('_id rol isDeleted');
+
+  if (!usuario || usuario.isDeleted) {
+    return { ok: false, message: 'Usuario no encontrado o eliminado' };
+  }
+
+  return { ok: true, user: { id: String(usuario._id), rol: usuario.rol as Rol } };
 };
 
 // requireAuth / authentication
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const token = getToken(req);
+    const result = await resolveUserFromToken(getToken(req));
 
-    if (!token) {
+    if (!result.ok) {
       res.status(httpStatus.UNAUTHORIZED).json({
-        error: { message: 'Token no proporcionado' }
+        error: { message: result.message }
       });
       return;
     }
 
-    const secret = process.env.JWT_SECRET || 'secreto_temporal';
-    let payload: JwtPayload;
-
-    try {
-      payload = jwt.verify(token, secret) as JwtPayload;
-    } catch {
-      res.status(httpStatus.UNAUTHORIZED).json({
-        error: { message: 'Token inválido o expirado' }
-      });
-      return;
-    }
-
-    const userId = payload.id ?? payload.sub;
-    if (!userId) {
-      res.status(httpStatus.UNAUTHORIZED).json({
-        error: { message: 'Token inválido' }
-      });
-      return;
-    }
-
-    const usuario = await usuarioModel.findById(userId).select('_id rol isDeleted');
-
-    if (!usuario || usuario.isDeleted) {
-      res.status(httpStatus.UNAUTHORIZED).json({
-        error: { message: 'Usuario no encontrado o eliminado' }
-      });
-      return;
-    }
-
-    req.user = {
-      id: String(usuario._id),
-      rol: usuario.rol as Rol
-    };
+    req.user = result.user;
 
     next();
   } catch {

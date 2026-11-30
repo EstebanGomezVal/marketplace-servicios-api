@@ -7,6 +7,17 @@ const proveedorSchema = new Schema({
     zonaCobertura: [{ type: String }],
     fotosTrabajos: [{ type: String }],
     disponible: { type: Boolean, default: true },
+    // Solo la llena POST /suppliers/:id/geocode (Nominatim); no se acepta en el body de alta/edición
+    ubicacion: {
+        type: new Schema({
+            lat: { type: Number, required: true, min: -90, max: 90 },
+            lng: { type: Number, required: true, min: -180, max: 180 },
+            displayName: { type: String },
+            query: { type: String },          // texto que se geocodificó
+            geocodedAt: { type: Date, required: true }
+        }, { _id: false }),
+        default: undefined
+    },
     isDeleted: { type: Boolean, default: false }
 }, {
     timestamps: true

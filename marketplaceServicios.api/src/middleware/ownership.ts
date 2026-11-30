@@ -2,7 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { httpStatus } from '../constants/httpsNumbers';
 import usuarioModel from '../models/Usuario.model';
 import proveedorModel from '../models/Proveedor.model';
-import servicioModel from '../models/offering.model'; 
+import servicioModel from '../models/offering.model';
+import fileModel from '../models/File.model';
 
 /**
  * Mismo usuario o admin. Si no → 404 "Usuario no encontrado"
@@ -108,6 +109,41 @@ export const requireServicioOwnerOrAdmin = async (req: Request, res: Response, n
       return;
     }
 
+    next();
+  } catch {
+    res.status(httpStatus.SERVER_ERROR).json({ error: { message: 'Error interno' } });
+  }
+};
+
+/**
+ * Archivo (no eliminado) cuyo proveedor pertenece a req.user, o admin.
+ * No existe / ya borrado / proveedor eliminado → 404. Ajeno → 403.
+ * Deja el documento en res.locals.file para el controlador.
+ */
+export const requireFileOwnerOrAdmin = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user) {
+      res.status(httpStatus.UNAUTHORIZED).json({ error: { message: 'No autenticado' } });
+      return;
+    }
+
+    const file = await fileModel
+      .findOne({ _id: req.params.id, isDeleted: { $ne: true } })
+      .populate<{ supplier: { _id: unknown; usuario: unknown; isDeleted?: boolean } | null }>('supplier', 'usuario isDeleted');
+
+    if (!file || !file.supplier || file.supplier.isDeleted) {
+      res.status(httpStatus.NOT_FOUND).json({ error: { message: 'Archivo no encontrado' } });
+      return;
+    }
+
+    if (req.user.rol !== 'admin' && String(file.supplier.usuario) !== req.user.id) {
+      res.status(httpStatus.FORBIDDEN).json({
+        error: { message: 'No tienes permiso para realizar esta acción' }
+      });
+      return;
+    }
+
+    res.locals.file = file;
     next();
   } catch {
     res.status(httpStatus.SERVER_ERROR).json({ error: { message: 'Error interno' } });

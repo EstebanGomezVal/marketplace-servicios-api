@@ -8,6 +8,11 @@ import usuarioModel from '../models/Usuario.model';
 import proveedorModel from '../models/Proveedor.model';
 import servicioModel from '../models/offering.model';
 import bookingModel from '../models/Booking.model';
+import fileModel from '../models/File.model';
+import { isStorageConfigured } from '../services/storage.service';
+import { createSupplierPhoto } from '../services/files.service';
+import path from 'path';
+import { readFile } from 'fs/promises';
 
 /*
  * Datos de prueba para desarrollo / revisión.
@@ -17,6 +22,7 @@ import bookingModel from '../models/Booking.model';
  * - Idempotente: actualiza por correo; correrlo dos veces no duplica nada.
  * - NO borra datos existentes (la base puede ser compartida).
  * - No envía correos (crea los usuarios directamente, no vía /register).
+ * - Si S3/R2 está configurado, sube seed/assets/trabajo-ejemplo.png como foto del proveedor.
  * - Se niega a correr con NODE_ENV=production salvo SEED_ALLOW_PRODUCTION=true.
  *
  * Las credenciales están en el README ("Usuarios de prueba"). Mantener ambos en sincronía.
@@ -48,6 +54,37 @@ const SERVICES = [
     { titulo: '[Seed] Reparación de fugas', descripcion: 'Detección y reparación de fugas en tubería y llaves.', categoria: 'Plomería', precio: 450, tipoPrecio: 'fijo' },
     { titulo: '[Seed] Instalación eléctrica', descripcion: 'Contactos, apagadores y revisión de tableros.', categoria: 'Electricidad', precio: 300, tipoPrecio: 'por hora' }
 ] as const;
+
+// seed/assets/ está en la raíz del paquete: sirve igual desde src/scripts (tsx) y dist/scripts (build)
+const SEED_PHOTO_PATH = path.join(__dirname, '..', '..', 'seed', 'assets', 'trabajo-ejemplo.png');
+const SEED_PHOTO_NAME = '[seed] trabajo-ejemplo.png';
+
+/*
+ * Sube seed/assets/trabajo-ejemplo.png como foto del proveedor de prueba usando el mismo
+ * flujo que POST /api/suppliers/:id/photos (magic bytes, key uuid, metadatos en "files").
+ * Idempotente: si ya hay una foto viva con ese nombre, no sube otra.
+ * Sin storage configurado solo avisa (el resto del seed sigue).
+ */
+const seedSupplierPhoto = async (supplierId: string, ownerId: string): Promise<string | null> => {
+    if (!isStorageConfigured()) {
+        log.warn('Storage S3/R2 sin configurar: se omite la foto de ejemplo (configúralo y vuelve a correr el seed)');
+        return null;
+    }
+
+    const existente = await fileModel.findOne({ supplier: supplierId, originalName: SEED_PHOTO_NAME, isDeleted: { $ne: true } });
+    if (existente) {
+        log.info({ file: String(existente._id) }, 'Foto de ejemplo ya existe');
+        return String(existente._id);
+    }
+
+    const foto = await createSupplierPhoto({
+        supplierId,
+        ownerId,
+        file: { buffer: await readFile(SEED_PHOTO_PATH), originalname: SEED_PHOTO_NAME }
+    });
+    log.info({ file: foto._id }, 'Foto de ejemplo subida');
+    return foto._id;
+};
 
 const run = async () => {
     if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
@@ -123,10 +160,15 @@ const run = async () => {
     });
     log.info({ booking: String(booking._id), reutilizada: !!pendiente }, 'Booking pendiente lista');
 
+    // 5) Foto de trabajo de ejemplo (solo si el storage S3/R2 está configurado)
+    const fotoId = await seedSupplierPhoto(String(perfil._id), String(id('proveedor')));
+
     log.info({
         credenciales: 'README → Usuarios de prueba',
+        proveedor: String(perfil._id),
         servicio: String(primero._id),
-        bookingPendiente: String(booking._id)
+        bookingPendiente: String(booking._id),
+        foto: fotoId ?? 'omitida (storage sin configurar)'
     }, 'Seed completado');
 };
 

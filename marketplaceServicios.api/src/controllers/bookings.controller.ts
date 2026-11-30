@@ -1,23 +1,16 @@
 import { Request, Response } from 'express';
 import bookingModel, { EstadoBooking } from '../models/Booking.model';
-import servicioModel from '../models/offering.model';
-import proveedorModel from '../models/Proveedor.model';
 import { httpStatus } from '../constants/httpsNumbers';
 import {
     BOOKING_POPULATE as POPULATE,
     SERVICIO_NO_DISPONIBLE,
     createBooking,
     listBookingsFor,
-    notifyBookingStatusChange
+    loadBookingWithAccess,
+    notifyBookingStatusChange,
+    type Actor
 } from '../services/bookings.service';
 
-/*
- * Relación del usuario con una booking (no confundir con su rol global):
- *  - cliente:   es quien la creó (booking.usuario)
- *  - proveedor: es el dueño del servicio reservado
- *  - admin:     rol admin
- */
-type Actor = 'cliente' | 'proveedor' | 'admin';
 
 /*
  * Máquina de estados. Estado actual → estado destino → quién puede hacerlo.
@@ -52,27 +45,8 @@ const serverError = (res: Response) => {
 const isCastError = (error: unknown) =>
     error instanceof Error && error.name === 'CastError';
 
-/*
- * Carga la booking y calcula qué es el usuario respecto a ella.
- * null si no existe, está borrada o el usuario no tiene relación (→ 404, no se revela).
- */
-const cargarConAcceso = async (bookingId: string, user: NonNullable<Request['user']>) => {
-    const booking = await bookingModel.findOne({ _id: bookingId, isDeleted: { $ne: true } });
-    if (!booking) return null;
-
-    const actores = new Set<Actor>();
-    if (user.rol === 'admin') actores.add('admin');
-    if (String(booking.usuario) === user.id) actores.add('cliente');
-
-    const servicio = await servicioModel.findById(booking.servicio).select('proveedor');
-    if (servicio) {
-        const proveedor = await proveedorModel.findById(servicio.proveedor).select('usuario');
-        if (proveedor && String(proveedor.usuario) === user.id) actores.add('proveedor');
-    }
-
-    if (actores.size === 0) return null;
-    return { booking, actores };
-};
+// Carga la booking + relación del usuario (null → 404). Vive en el service: la comparte Socket.IO (booking:join)
+const cargarConAcceso = loadBookingWithAccess;
 
 // POST /bookings  (cliente | admin)
 export const crearBooking = async (req: Request, res: Response) => {
