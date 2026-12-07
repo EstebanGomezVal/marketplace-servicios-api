@@ -1,0 +1,28 @@
+<div class="form-box" style="max-width: 560px;">
+    <h1>Editar reseña</h1>
+    {{#if review.servicio}}<p class="muted" style="margin-bottom: 1rem;">{{review.servicio.titulo}}</p>{{/if}}
+    {{> flash}}
+    <form method="POST" action="/resenas/{{review._id}}/editar" novalidate>
+        <input type="hidden" name="volver" value="{{volver}}">
+        <div class="field">
+            <label for="calificacion">Calificación</label>
+            <select id="calificacion" name="calificacion" required>
+                <option value="5" {{#if (eq values.calificacion "5")}}selected{{/if}}>★★★★★ (5) Excelente</option>
+                <option value="4" {{#if (eq values.calificacion "4")}}selected{{/if}}>★★★★☆ (4) Muy bueno</option>
+                <option value="3" {{#if (eq values.calificacion "3")}}selected{{/if}}>★★★☆☆ (3) Regular</option>
+                <option value="2" {{#if (eq values.calificacion "2")}}selected{{/if}}>★★☆☆☆ (2) Malo</option>
+                <option value="1" {{#if (eq values.calificacion "1")}}selected{{/if}}>★☆☆☆☆ (1) Muy malo</option>
+            </select>
+            {{#if errors.calificacion}}<p class="field-error">{{errors.calificacion}}</p>{{/if}}
+        </div>
+        <div class="field">
+            <label for="comentario">Comentario</label>
+            <textarea id="comentario" name="comentario" rows="4" maxlength="1000" required>{{values.comentario}}</textarea>
+            {{#if errors.comentario}}<p class="field-error">{{errors.comentario}}</p>{{/if}}
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn" style="width: auto;">Guardar</button>
+            <a href="{{#if (eq volver "servicio")}}/servicios/{{review.servicio._id}}{{else if (eq volver "admin")}}/admin{{else}}/mis-solicitudes{{/if}}" class="btn btn-secondary" style="width: auto;">Cancelar</a>
+        </div>
+    </form>
+</div>

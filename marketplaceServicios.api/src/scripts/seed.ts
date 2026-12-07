@@ -9,6 +9,7 @@ import proveedorModel from '../models/Proveedor.model';
 import servicioModel from '../models/offering.model';
 import bookingModel from '../models/Booking.model';
 import fileModel from '../models/File.model';
+import reviewModel from '../models/Review.model';
 import { isStorageConfigured } from '../services/storage.service';
 import { createSupplierPhoto } from '../services/files.service';
 import path from 'path';
@@ -160,7 +161,34 @@ const run = async () => {
     });
     log.info({ booking: String(booking._id), reutilizada: !!pendiente }, 'Booking pendiente lista');
 
-    // 5) Foto de trabajo de ejemplo (solo si el storage S3/R2 está configurado)
+    // 5) Una booking completada con su reseña (para ver calificaciones en el catálogo)
+    const segundo = servicios[1]!;
+    const completada = await bookingModel.findOne({
+        usuario: id('cliente'), servicio: segundo._id, estado: 'completada', isDeleted: { $ne: true }
+    }) ?? await bookingModel.create({
+        usuario: id('cliente'),
+        servicio: segundo._id,
+        descripcion: 'Cambiar dos contactos de la cocina (seed)',
+        direccion: 'Av. Siempre Viva 742, Guadalajara',
+        estado: 'completada'
+    });
+    const resena = await reviewModel.findOneAndUpdate(
+        { booking: completada._id, isDeleted: false },
+        {
+            $setOnInsert: {
+                booking: completada._id,
+                usuario: id('cliente'),
+                proveedor: perfil._id,
+                servicio: segundo._id,
+                calificacion: 5,
+                comentario: 'Llegó puntual y dejó todo funcionando. ¡Recomendado! (seed)'
+            }
+        },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    );
+    log.info({ booking: String(completada._id), review: String(resena?._id) }, 'Booking completada con reseña lista');
+
+    // 6) Foto de trabajo de ejemplo (solo si el storage S3/R2 está configurado)
     const fotoId = await seedSupplierPhoto(String(perfil._id), String(id('proveedor')));
 
     log.info({
@@ -168,6 +196,7 @@ const run = async () => {
         proveedor: String(perfil._id),
         servicio: String(primero._id),
         bookingPendiente: String(booking._id),
+        bookingCompletada: String(completada._id),
         foto: fotoId ?? 'omitida (storage sin configurar)'
     }, 'Seed completado');
 };

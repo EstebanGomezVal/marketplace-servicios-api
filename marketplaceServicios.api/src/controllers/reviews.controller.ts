@@ -1,18 +1,15 @@
 import { Request, Response } from 'express';
 import reviewModel from '../models/Review.model';
-import bookingModel from '../models/Booking.model';
-import servicioModel from '../models/offering.model';
 import { httpStatus } from '../constants/httpsNumbers';
+import {
+    REVIEW_POPULATE as POPULATE,
+    createReview,
+    updateReview,
+    deleteReview,
+    listReviews
+} from '../services/reviews.service';
 
-const POPULATE = [
-    { path: 'usuario', select: 'nombre apellido fotoPerfil' },
-    {
-        path: 'proveedor',
-        select: 'usuario descripcion',
-        populate: { path: 'usuario', select: 'nombre apellido' }
-    },
-    { path: 'servicio', select: 'titulo categoria' }
-];
+// Reglas de reseñas en services/reviews.service.ts (compartidas con las vistas HTML)
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
@@ -26,9 +23,6 @@ const serverError = (res: Response) => {
 
 const isCastError = (error: unknown) =>
     error instanceof Error && error.name === 'CastError';
-
-const isDuplicate = (error: unknown) =>
-    typeof error === 'object' && error !== null && (error as { code?: number }).code === 11000;
 
 // GET /reviews?proveedor=&servicio=  (público)
 export const obtenerReviews = async (req: Request, res: Response) => {
@@ -47,7 +41,7 @@ export const obtenerReviews = async (req: Request, res: Response) => {
             }
         }
 
-        const reviews = await reviewModel.find(filtro).populate(POPULATE).sort({ createdAt: -1 });
+        const reviews = await listReviews(filtro);
         res.status(httpStatus.SUCCESFUL).json(reviews);
     } catch {
         serverError(res);
@@ -72,71 +66,37 @@ export const obtenerReviewPorId = async (req: Request, res: Response) => {
 // POST /reviews  (cliente | admin)
 export const crearReview = async (req: Request, res: Response) => {
     try {
-        const { booking: bookingId, calificacion, comentario } = req.body;
-        const { id, rol } = req.user!;
+        const { booking, calificacion, comentario } = req.body;
+        const result = await createReview(req.user!, { booking, calificacion, comentario });
 
-        // El cliente solo puede reseñar sus propias bookings; admin cualquiera
-        const filtro: Record<string, unknown> = { _id: bookingId, isDeleted: { $ne: true } };
-        if (rol !== 'admin') filtro.usuario = id;
-
-        const booking = await bookingModel.findOne(filtro);
-        if (!booking) return notFound(res, 'Reserva no encontrada');
-
-        if (booking.estado !== 'completada') {
-            res.status(httpStatus.CONFLICT).json({
-                error: { message: 'Solo se pueden reseñar reservas completadas', estadoActual: booking.estado }
-            });
-            return;
+        if (!result.ok) {
+            switch (result.reason) {
+                case 'BOOKING_NOT_FOUND':
+                    return notFound(res, 'Reserva no encontrada');
+                case 'SERVICE_NOT_FOUND':
+                    return notFound(res, 'Servicio de la reserva no encontrado');
+                case 'ALREADY_REVIEWED':
+                    res.status(httpStatus.CONFLICT).json({ error: { message: 'Esta reserva ya tiene una reseña' } });
+                    return;
+                case 'NOT_COMPLETED':
+                    res.status(httpStatus.CONFLICT).json({
+                        error: { message: 'Solo se pueden reseñar reservas completadas', estadoActual: result.estadoActual }
+                    });
+                    return;
+            }
         }
 
-        const yaExiste = await reviewModel.exists({ booking: booking._id, isDeleted: false });
-        if (yaExiste) {
-            res.status(httpStatus.CONFLICT).json({ error: { message: 'Esta reserva ya tiene una reseña' } });
-            return;
-        }
-
-        // El proveedor se toma del servicio aunque el servicio se haya borrado después
-        const servicio = await servicioModel.findById(booking.servicio).select('proveedor');
-        if (!servicio) return notFound(res, 'Servicio de la reserva no encontrado');
-
-        const review = await reviewModel.create({
-            booking: booking._id,
-            usuario: booking.usuario,   // autor = quien hizo la reserva
-            proveedor: servicio.proveedor,
-            servicio: servicio._id,
-            calificacion,
-            comentario
-        });
-
-        const populated = await review.populate(POPULATE);
-        res.status(httpStatus.OBJECT_CREATED).json(populated);
+        res.status(httpStatus.OBJECT_CREATED).json(result.review);
     } catch (error) {
-        if (isDuplicate(error)) {
-            res.status(httpStatus.CONFLICT).json({ error: { message: 'Esta reserva ya tiene una reseña' } });
-            return;
-        }
         if (isCastError(error)) return notFound(res, 'Reserva no encontrada');
         serverError(res);
     }
 };
 
-// Autor o admin; otro → 404
-const filtroAutorOAdmin = (req: Request) => {
-    const filtro: Record<string, unknown> = { _id: req.params.id, isDeleted: { $ne: true } };
-    if (req.user!.rol !== 'admin') filtro.usuario = req.user!.id;
-    return filtro;
-};
-
-// PUT /reviews/:id
+// PUT /reviews/:id  (autor o admin)
 export const actualizarReview = async (req: Request, res: Response) => {
     try {
-        const cambios: Record<string, unknown> = {};
-        if (req.body.calificacion !== undefined) cambios.calificacion = req.body.calificacion;
-        if (req.body.comentario !== undefined) cambios.comentario = req.body.comentario;
-
-        const review = await reviewModel
-            .findOneAndUpdate(filtroAutorOAdmin(req), cambios, { new: true, runValidators: true })
-            .populate(POPULATE);
+        const review = await updateReview(String(req.params.id), req.user!, req.body);
         if (!review) return notFound(res);
 
         res.status(httpStatus.SUCCESFUL).json(review);
@@ -146,14 +106,10 @@ export const actualizarReview = async (req: Request, res: Response) => {
     }
 };
 
-// DELETE /reviews/:id  (soft delete)
+// DELETE /reviews/:id  (autor o admin; soft delete)
 export const eliminarReview = async (req: Request, res: Response) => {
     try {
-        const review = await reviewModel.findOneAndUpdate(
-            filtroAutorOAdmin(req),
-            { isDeleted: true },
-            { new: true }
-        );
+        const review = await deleteReview(String(req.params.id), req.user!);
         if (!review) return notFound(res);
 
         res.status(httpStatus.SUCCESFUL).json({ message: 'Reseña eliminada' });

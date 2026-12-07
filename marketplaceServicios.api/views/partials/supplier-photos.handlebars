@@ -1,0 +1,44 @@
+{{!-- Parámetros: fotos, legacy (fotosTrabajos), proveedorId, puedeEditar, storageListo, maxFotoKb --}}
+<section class="section" id="fotos">
+    <h2>Fotos de trabajos</h2>
+    {{#if fotos.length}}
+        <div class="gallery">
+            {{#each fotos}}
+                <figure>
+                    {{#if url}}
+                        <a href="/api/files/{{_id}}/download" target="_blank" rel="noopener"><img src="{{url}}" alt="{{originalName}}" loading="lazy"></a>
+                    {{else}}
+                        <div style="height: 130px; display: flex; align-items: center; justify-content: center;" class="muted">Sin vista previa</div>
+                    {{/if}}
+                    <figcaption>
+                        <span title="{{originalName}} · {{mimeType}}">{{kb size}} · {{fechaCorta createdAt}}</span>
+                        {{#if ../puedeEditar}}
+                            <form method="POST" action="/fotos/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar esta foto?');">
+                                <button type="submit" class="link-button" style="color: #b91c1c; font-size: 0.75rem;">Eliminar</button>
+                            </form>
+                        {{/if}}
+                    </figcaption>
+                </figure>
+            {{/each}}
+        </div>
+    {{/if}}
+    {{#if legacy.length}}
+        <p class="muted" style="margin-top: 0.75rem;">Enlaces a trabajos anteriores:</p>
+        <ul style="margin-left: 1.25rem;">
+            {{#each legacy}}<li><a href="{{safeUrl this}}" target="_blank" rel="noopener noreferrer">{{this}}</a></li>{{/each}}
+        </ul>
+    {{/if}}
+    {{#unless fotos.length}}{{#unless legacy.length}}<p class="muted">Todavía no hay fotos.</p>{{/unless}}{{/unless}}
+
+    {{#if puedeEditar}}
+        {{#if storageListo}}
+            <form method="POST" action="/proveedores/{{proveedorId}}/fotos" enctype="multipart/form-data" class="small-form" style="margin-top: 1rem;">
+                <input type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
+                <button type="submit" class="btn btn-sm">Subir foto</button>
+                <span class="muted">JPEG, PNG o WEBP, máx. {{maxFotoKb}} KB</span>
+            </form>
+        {{else}}
+            <p class="muted" style="margin-top: 0.75rem;">Para subir fotos hay que configurar el almacenamiento S3/R2 en el servidor.</p>
+        {{/if}}
+    {{/if}}
+</section>

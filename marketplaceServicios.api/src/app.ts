@@ -33,7 +33,39 @@ app.engine('handlebars', engine({
     defaultLayout: 'main',
     partialsDir: path.join(viewsDir, 'partials'),
     helpers: {
-        eq: (a: unknown, b: unknown) => a === b,
+        eq: (a: unknown, b: unknown) => String(a) === String(b),
+        ne: (a: unknown, b: unknown) => String(a) !== String(b),
+        and: (...args: unknown[]) => args.slice(0, -1).every(Boolean),
+        or: (...args: unknown[]) => args.slice(0, -1).some(Boolean),
+        not: (a: unknown) => !a,
+        // Solo URLs http(s): evita javascript:/data: en href/src con datos que vienen de la base
+        safeUrl: (u: unknown) => (typeof u === 'string' && /^https?:\/\//i.test(u.trim()) ? u.trim() : ''),
+        includes: (list: unknown, value: unknown) =>
+            Array.isArray(list) && list.map(String).includes(String(value)),
+        // ★★★★☆ para una calificación (redondea al entero más cercano)
+        stars: (n: unknown) => {
+            const v = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+            return '★'.repeat(v) + '☆'.repeat(5 - v);
+        },
+        dinero: (n: unknown) =>
+            Number.isFinite(Number(n))
+                ? Number(n).toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 2 })
+                : '',
+        kb: (bytes: unknown) => `${Math.max(1, Math.round((Number(bytes) || 0) / 1024))} KB`,
+        join: (list: unknown, sep: unknown) => (Array.isArray(list) ? list.join(typeof sep === 'string' ? sep : ', ') : ''),
+        // Valor para <input type="datetime-local"> en hora local del servidor
+        inputFecha: (d: unknown) => {
+            if (!d) return '';
+            const date = new Date(d as string);
+            if (Number.isNaN(date.getTime())) return '';
+            const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            return local.toISOString().slice(0, 16);
+        },
+        fechaCorta: (d: unknown) => {
+            if (!d) return '';
+            const date = new Date(d as string);
+            return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('es-MX', { dateStyle: 'medium' });
+        },
         fecha: (d: unknown) => {
             if (!d) return '';
             const date = new Date(d as string);

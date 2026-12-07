@@ -1,0 +1,3 @@
+{{#if aviso}}
+    <div class="alert alert-{{aviso.tipo}}" role="{{#if (eq aviso.tipo "error")}}alert{{else}}status{{/if}}">{{aviso.texto}}</div>
+{{/if}}

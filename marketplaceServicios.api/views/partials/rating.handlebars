@@ -1,0 +1,9 @@
+{{#if rating}}
+    <span class="rating" title="{{rating.promedio}} de 5 ({{rating.total}} reseñas)">
+        <span class="stars" aria-hidden="true">{{stars rating.promedio}}</span>
+        <strong>{{rating.promedio}}</strong>
+        <span class="muted">({{rating.total}})</span>
+    </span>
+{{else}}
+    <span class="muted">Sin reseñas aún</span>
+{{/if}}

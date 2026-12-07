@@ -38,7 +38,7 @@ cp .env.example .env
 | `npm run socket:demo` | Demo de Socket.IO sin frontend (ver *Probar sockets sin frontend*). Requiere el servidor arriba y el seed |
 
 Con el servidor arriba (`PORT=3000` por defecto):
-- Vistas: `http://localhost:3000/servicios`, `/login`, `/registro`, `/mis-solicitudes`
+- Interfaz web: `http://localhost:3000/servicios` (ver *Interfaz web: qué puede hacer cada rol*)
 - API: `http://localhost:3000/api/...`
 - Documentación: `http://localhost:3000/docs`
 - Socket.IO: `http://localhost:3000` (mismo puerto)
@@ -96,7 +96,7 @@ marketplaceServicios.api/
 ├── src/
 │   ├── config/          # logger (pino), passport (Google) y runtime (CORS, cookies, proxy y URLs públicas)
 │   ├── constants/       # códigos HTTP y límites de subida (uploads.ts)
-│   ├── controllers/     # API y vistas
+│   ├── controllers/     # API (*.controller.ts) y vistas (*-views.controller.ts, view-helpers.ts)
 │   ├── docs/            # definición base de OpenAPI
 │   ├── middleware/      # auth, roles, ownership, subida (multer), sesión de vistas, logs, errores
 │   ├── models/          # Mongoose: Usuario, Proveedor, Servicio, Booking, Review, OneTimeToken, File
@@ -104,7 +104,7 @@ marketplaceServicios.api/
 │   ├── routes/          # rutas /api (con bloques @openapi) y vistas
 │   ├── schemas/         # Zod
 │   ├── scripts/         # seed.ts (datos de prueba) y socket-demo.ts
-│   ├── services/        # auth, bookings, cuenta, tokens, correo, storage (S3/R2), files, geocode.client
+│   ├── services/        # auth, bookings, reviews, cuenta, tokens, correo, storage (S3/R2), files, geocode.client
 │   ├── utils/           # image-signature.ts (magic bytes)
 │   ├── app.ts           # Express y montaje de rutas
 │   └── index.ts         # validación de env, conexión a Mongo, arranque, Socket.IO y apagado ordenado
@@ -144,6 +144,24 @@ Fuera de `/api` hay dos health checks sin auth, que no escriben en el log de pet
 | `GET /health` | *Liveness*: el proceso responde | siempre `200 { status: "ok", uptime }` |
 | `GET /health/ready` | *Readiness*: puede atender (Render, Docker `HEALTHCHECK`) | `200 { status: "ready", db: "up", uptime }` con MongoDB conectado; `503 { status: "not_ready", db: "down" }` si no |
 
+## Interfaz web: qué puede hacer cada rol
+
+Todo lo que guarda la base se ve y se gestiona desde las vistas Handlebars, sin Postman. Las reglas son **las mismas que la API**: las de reservas y reseñas viven en `services/bookings.service.ts` y `services/reviews.service.ts`, que usan tanto `/api` como las vistas.
+
+| Rol | Qué ve y qué puede hacer |
+|---|---|
+| **Visitante** | Catálogo `/servicios` con búsqueda, filtros (categoría, tipo de precio, solo disponibles) y orden (precio, mejor calificados). Detalle del servicio con calificación promedio, reseñas, datos del proveedor y sus fotos. Directorio `/proveedores` y perfil público (descripción, experiencia, zonas, ubicación en mapa, fotos, servicios y reseñas) |
+| **Cliente** | Todo lo anterior, más: solicitar un servicio (correo verificado). En *Mis solicitudes*: filtrar por estado, editar detalles mientras está pendiente, cancelar, **calificar con 1–5 estrellas y comentario cuando está completada**, y editar o borrar su reseña. Quitar del historial las solicitudes finalizadas |
+| **Proveedor** | *Mi panel* (`/panel`): resumen de solicitudes y reseñas, **publicar servicios** (`/servicios/nuevo`), editarlos, activarlos o desactivarlos y eliminarlos. Editar su perfil (descripción, experiencia, zonas, disponibilidad), subir y borrar fotos de trabajos (S3/R2) y ubicarse en el mapa (Nominatim). En *Solicitudes recibidas*: aceptar, rechazar y marcar como completada. Avisos en vivo (Socket.IO) de solicitudes nuevas o con cambios |
+| **Admin** | `/admin`: conteos de toda la base, usuarios (verificación, Google, **cambiar rol**, eliminar), proveedores, todos los servicios (también inactivos) y moderación de reseñas. Puede crear perfiles y servicios a nombre de un proveedor, editar cualquiera y gestionar cualquier solicitud |
+| **Todos con sesión** | *Mi cuenta* (`/mi-cuenta`): ver todos sus datos (rol, verificación, Google, fecha de alta, solicitudes y reseñas) y editar nombre, apellido, teléfono, ciudad y foto de perfil (URL). Eliminar la cuenta (si es proveedor, también se ocultan su perfil y servicios) |
+
+**¿Quién crea servicios?** Solo los **proveedores con perfil** y el **admin**. Una cuenta de proveedor se crea marcando *"Quiero ofrecer servicios"* en `/registro`, o el admin cambia el rol desde `/admin`. Después, en `/proveedores/nuevo`, se crea el perfil, y desde ahí se publica con el botón **+ Publicar servicio** (en el catálogo y en el panel).
+
+**¿Quién califica?** Solo el **cliente** que hizo la solicitud, con el **correo verificado**, cuando el proveedor la marcó como **completada**. Se permite una reseña por solicitud. La calificación promedio de cada servicio y de cada proveedor se calcula con todas sus reseñas y aparece en el catálogo, en el detalle y en el perfil.
+
+**Avisos.** Tras cada acción, la página muestra un aviso (`?aviso=CODIGO`). El texto sale de un diccionario fijo en `controllers/view-helpers.ts`; nunca se toma de la URL.
+
 ## Usuarios de prueba
 
 `npm run seed` crea estos datos, o los actualiza si ya existen. Es idempotente, no borra nada y no envía correos.
@@ -159,6 +177,7 @@ Además crea:
 - Un perfil de proveedor para `proveedor@seed.example.com`.
 - Dos servicios suyos: **[Seed] Reparación de fugas** y **[Seed] Instalación eléctrica**.
 - Una booking **pendiente** de `cliente@seed.example.com` sobre *Reparación de fugas*, para probar el correo de "aceptada".
+- Una booking **completada** sobre *Instalación eléctrica* con su **reseña de 5 estrellas**, para que el catálogo muestre calificaciones.
 - **Si S3/R2 está configurado:** sube `seed/assets/trabajo-ejemplo.png` (PNG de 448 bytes) como foto del proveedor, con el mismo flujo que `POST /api/suppliers/:id/photos` (magic bytes, key `uuid.png`, metadatos en `files`). No la duplica si ya existe. Sin storage solo deja un warn y sigue; configúralo y vuelve a correr `npm run seed`.
 
 Volver a correr el seed restablece la contraseña, el rol y la verificación de esos 4 usuarios. Con `NODE_ENV=production` se niega a correr, salvo que `SEED_ALLOW_PRODUCTION=true`.
@@ -716,6 +735,38 @@ Los enlaces de los correos salen en la consola como `vista previa: https://ether
 - [ ] En `/docs` aparecen `POST /suppliers/{id}/photos` (multipart, `format: binary`, con 400/401/403/404/413/422), `GET /files/{id}/download`, `DELETE /files/{id}` y `POST /suppliers/{id}/geocode` (con 502/503 `EXTERNAL_SERVICE_ERROR`), y el schema `File` por `$ref`.
 - [ ] `grep -rn "console\." marketplaceServicios.api/src` no devuelve nada.
 - [ ] `.env.example` no tiene secretos.
+
+### Interfaz web por rol
+
+**Visitante**
+- [ ] `/servicios`: buscar `fuga`, filtrar por *Electricidad*, ordenar por *Mejor calificados*. *Instalación eléctrica* muestra ★★★★★ 5 (1).
+- [ ] Detalle de un servicio: reseñas, datos y fotos del proveedor, y enlace a su perfil.
+- [ ] `/proveedores` → perfil: servicios, zonas, mapa (si está ubicado) y reseñas.
+- [ ] `/panel`, `/admin` y `/servicios/nuevo` redirigen al login.
+
+**Proveedor** (`proveedor@seed.example.com`)
+- [ ] *Mi panel* muestra el resumen, los servicios, las fotos, la ubicación y las últimas reseñas.
+- [ ] **+ Publicar servicio** → crear → aparece en el catálogo. Editar el precio → cambia. *Desactivar* → desaparece del catálogo, pero sigue en el panel. *Eliminar* → 404.
+- [ ] Editar el perfil (zonas, disponible). Desmarcar *disponible* → aparece el badge "No disponible" en el catálogo.
+- [ ] Subir una foto (con S3/R2) → aparece en el panel, en el perfil y en el detalle. Un `.txt` renombrado a `.png` → aviso de tipo inválido.
+- [ ] *Ubicar en el mapa* con "Zapopan" → aparece el mapa.
+- [ ] *Solicitudes recibidas*: **Aceptar** → **Marcar completada**. Con la página abierta, una solicitud nueva muestra el aviso en vivo.
+
+**Cliente** (`cliente@seed.example.com`)
+- [ ] `/servicios/nuevo` → 403.
+- [ ] Solicitar un servicio → *Mis solicitudes* → *Editar detalles* (solo pendiente) → *Cancelar solicitud*.
+- [ ] En una solicitud completada: elegir estrellas, escribir un comentario → **Publicar reseña**. El promedio del servicio cambia. Editar y eliminar la reseña.
+- [ ] `noverificado@seed.example.com` no puede solicitar ni calificar.
+
+**Admin** (`admin@seed.example.com`)
+- [ ] `/admin` muestra los conteos, los usuarios, los proveedores, todos los servicios y las reseñas.
+- [ ] Cambiar el rol de un usuario de prueba a *proveedor* → aparece en `/proveedores/nuevo` para crearle un perfil.
+- [ ] No puede cambiar su propio rol ni eliminarse desde `/admin`.
+- [ ] Editar o eliminar cualquier servicio o reseña.
+
+**Mi cuenta**
+- [ ] Editar el teléfono (10 dígitos) y la foto (URL `https://…`). Un teléfono inválido → error en el campo.
+- [ ] *Eliminar cuenta* sin escribir `ELIMINAR` → no hace nada.
 
 **Producción, Docker y CI**
 - [ ] `npm run typecheck` y `npm run build` terminan sin errores.

@@ -1,8 +1,16 @@
 <div class="card">
     <div>
         <span class="badge">{{categoria}}</span>
-        <h2>{{titulo}}</h2>
-        <div class="price-tag">${{precio}} ({{tipoPrecio}})</div>
+        {{#if (eq activo false)}}<span class="badge badge-off">Inactivo</span>{{/if}}
+        <h2 style="font-size: 1.15rem;">{{titulo}}</h2>
+        {{#if proveedor.usuario}}
+            <div class="meta">
+                por <a href="/proveedores/{{proveedor._id}}">{{proveedor.usuario.nombre}} {{proveedor.usuario.apellido}}</a>{{#if proveedor.usuario.ciudad}} · {{proveedor.usuario.ciudad}}{{/if}}
+                {{#if (eq proveedor.disponible false)}}<span class="badge badge-warn" style="margin: 0 0 0 0.25rem;">No disponible</span>{{/if}}
+            </div>
+        {{/if}}
+        <div style="margin-top: 0.5rem;">{{> rating rating=rating}}</div>
+        <div class="price-tag">{{dinero precio}} <span class="muted">({{tipoPrecio}})</span></div>
     </div>
     <a href="/servicios/{{_id}}" class="btn">Ver detalle</a>
 </div>

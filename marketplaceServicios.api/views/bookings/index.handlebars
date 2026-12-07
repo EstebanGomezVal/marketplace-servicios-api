@@ -1,7 +1,18 @@
 <div>
+    {{> realtime}}
+
     <h1>{{titulo}}</h1>
 
     <div style="margin-top: 1rem;">{{> flash}}</div>
+
+    {{#if total}}
+        <nav class="tabs" aria-label="Filtrar por estado">
+            <a href="/mis-solicitudes" class="{{#unless estadoFiltro}}active{{/unless}}">Todas ({{total}})</a>
+            {{#each estados}}
+                <a href="/mis-solicitudes?estado={{value}}" class="{{#if (eq value ../estadoFiltro)}}active{{/if}}" style="text-transform: capitalize;">{{value}} ({{total}})</a>
+            {{/each}}
+        </nav>
+    {{/if}}
 
     {{#if bookings.length}}
         <div class="table-wrap">
@@ -9,11 +20,10 @@
                 <thead>
                     <tr>
                         <th>Servicio</th>
-                        {{#if mostrarCliente}}<th>Cliente</th>{{/if}}
+                        <th>{{#if mostrarCliente}}Cliente{{else}}Proveedor{{/if}}</th>
                         <th>Estado</th>
-                        <th>Fecha deseada</th>
-                        <th>Dirección</th>
-                        <th>Solicitada</th>
+                        <th>Detalles</th>
+                        <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -22,22 +32,88 @@
                             <td>
                                 {{#if servicio}}
                                     <a href="/servicios/{{servicio._id}}">{{servicio.titulo}}</a>
-                                    <div class="muted">${{servicio.precio}} · {{servicio.categoria}}</div>
+                                    <div class="muted">{{dinero servicio.precio}} ({{servicio.tipoPrecio}}) · {{servicio.categoria}}</div>
                                 {{else}}
                                     <span class="muted">Servicio eliminado</span>
                                 {{/if}}
-                                {{#if descripcion}}<div class="muted">“{{descripcion}}”</div>{{/if}}
+                                <div class="muted">Solicitada {{fecha createdAt}}</div>
                             </td>
-                            {{#if ../mostrarCliente}}
-                                <td>
+                            <td>
+                                {{#if ../mostrarCliente}}
                                     {{usuario.nombre}} {{usuario.apellido}}
                                     <div class="muted">{{usuario.correo}}</div>
-                                </td>
-                            {{/if}}
-                            <td><span class="estado estado-{{estado}}">{{estado}}</span></td>
-                            <td>{{#if fechaProgramada}}{{fecha fechaProgramada}}{{else}}<span class="muted">—</span>{{/if}}</td>
-                            <td>{{#if direccion}}{{direccion}}{{else}}<span class="muted">—</span>{{/if}}</td>
-                            <td class="muted">{{fecha createdAt}}</td>
+                                    {{#if usuario.telefono}}<div class="muted">Tel. {{usuario.telefono}}</div>{{/if}}
+                                    {{#if usuario.ciudad}}<div class="muted">{{usuario.ciudad}}</div>{{/if}}
+                                {{else}}
+                                    {{#if servicio.proveedor.usuario}}
+                                        <a href="/proveedores/{{servicio.proveedor._id}}">{{servicio.proveedor.usuario.nombre}} {{servicio.proveedor.usuario.apellido}}</a>
+                                        <div class="muted">{{servicio.proveedor.usuario.correo}}</div>
+                                        {{#if servicio.proveedor.usuario.telefono}}<div class="muted">Tel. {{servicio.proveedor.usuario.telefono}}</div>{{/if}}
+                                    {{else}}<span class="muted">—</span>{{/if}}
+                                {{/if}}
+                            </td>
+                            <td>
+                                <span class="estado estado-{{estado}}">{{estado}}</span>
+                                {{#if (ne updatedAt createdAt)}}<div class="muted">{{fecha updatedAt}}</div>{{/if}}
+                            </td>
+                            <td>
+                                {{#if descripcion}}<div>“{{descripcion}}”</div>{{/if}}
+                                <div class="muted">Fecha deseada: {{#if fechaProgramada}}{{fecha fechaProgramada}}{{else}}—{{/if}}</div>
+                                <div class="muted">Dirección: {{#if direccion}}{{direccion}}{{else}}—{{/if}}</div>
+                            </td>
+                            <td>
+                                <div class="actions">
+                                    {{#each acciones}}
+                                        <form method="POST" action="/solicitudes/{{../_id}}/estado" class="inline-form"
+                                              {{#if (or (eq destino "rechazada") (eq destino "cancelada"))}}onsubmit="return confirm('¿Seguro? Este cambio no se puede deshacer.');"{{/if}}>
+                                            <input type="hidden" name="estado" value="{{destino}}">
+                                            <button type="submit" class="{{clase}} btn-sm">{{texto}}</button>
+                                        </form>
+                                    {{/each}}
+                                    {{#if puedeEditar}}<a href="/solicitudes/{{_id}}/editar" class="btn btn-secondary btn-sm">Editar detalles</a>{{/if}}
+                                    {{#if puedeEliminar}}
+                                        <form method="POST" action="/solicitudes/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Quitar esta solicitud de tu historial?');">
+                                            <button type="submit" class="btn btn-secondary btn-sm">Eliminar</button>
+                                        </form>
+                                    {{/if}}
+                                </div>
+
+                                {{#if review}}
+                                    <div class="inline-review">
+                                        <span class="stars" aria-label="{{review.calificacion}} de 5">{{stars review.calificacion}}</span>
+                                        <div>{{review.comentario}}</div>
+                                        {{#if esAutorReview}}
+                                            <div class="card-actions">
+                                                <a href="/resenas/{{review._id}}/editar" class="btn btn-secondary btn-sm">Editar reseña</a>
+                                                <form method="POST" action="/resenas/{{review._id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar tu reseña?');">
+                                                    <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                                </form>
+                                            </div>
+                                        {{/if}}
+                                    </div>
+                                {{else if puedeCalificar}}
+                                    {{#if @root.currentUser.emailVerified}}
+                                        <form method="POST" action="/solicitudes/{{_id}}/resena" class="inline-review">
+                                            <div class="field">
+                                                <span style="font-weight: 600; font-size: 0.85rem;">Califica el servicio</span><br>
+                                                <span class="star-input" role="radiogroup" aria-label="Calificación">
+                                                    <input type="radio" id="c5-{{_id}}" name="calificacion" value="5" required><label for="c5-{{_id}}" title="5">★</label>
+                                                    <input type="radio" id="c4-{{_id}}" name="calificacion" value="4"><label for="c4-{{_id}}" title="4">★</label>
+                                                    <input type="radio" id="c3-{{_id}}" name="calificacion" value="3"><label for="c3-{{_id}}" title="3">★</label>
+                                                    <input type="radio" id="c2-{{_id}}" name="calificacion" value="2"><label for="c2-{{_id}}" title="2">★</label>
+                                                    <input type="radio" id="c1-{{_id}}" name="calificacion" value="1"><label for="c1-{{_id}}" title="1">★</label>
+                                                </span>
+                                            </div>
+                                            <div class="field">
+                                                <textarea name="comentario" rows="2" maxlength="1000" required placeholder="¿Cómo te fue?"></textarea>
+                                            </div>
+                                            <button type="submit" class="btn btn-sm">Publicar reseña</button>
+                                        </form>
+                                    {{else}}
+                                        <div class="inline-review muted">Verifica tu correo para poder calificar.</div>
+                                    {{/if}}
+                                {{/if}}
+                            </td>
                         </tr>
                     {{/each}}
                 </tbody>
@@ -45,7 +121,7 @@
         </div>
     {{else}}
         <div class="empty-state">
-            <p>{{vacio}}</p>
+            <p>{{#if estadoFiltro}}No hay solicitudes en estado “{{estadoFiltro}}”.{{else}}{{vacio}}{{/if}}</p>
             <a href="/servicios" class="btn" style="margin-top: 1rem;">Explorar servicios</a>
         </div>
     {{/if}}
