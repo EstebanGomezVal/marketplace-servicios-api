@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Marketplace de Servicios</title>
+    <title>{{#if title}}{{title}} · {{/if}}Marketplace de Servicios</title>
     <style>
         :root {
             --primary: #2563eb;
@@ -132,18 +132,248 @@
             padding: 3rem 1rem;
             color: var(--text-muted);
         }
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        nav a { margin-left: 0; }
+
+        .nav-user {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .inline-form { display: inline; }
+
+        .link-button {
+            background: none;
+            border: none;
+            padding: 0;
+            font: inherit;
+            font-weight: 500;
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        .link-button:hover { color: var(--primary); }
+
+        button.btn { border: none; cursor: pointer; font-family: inherit; }
+
+        .form-box {
+            max-width: 440px;
+            margin: 2rem auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 2rem;
+        }
+
+        .form-box h1 { margin-bottom: 1.25rem; font-size: 1.5rem; }
+
+        .field { margin-bottom: 1rem; }
+
+        .field label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .field input[type="text"],
+        .field input[type="email"],
+        .field input[type="password"],
+        .field input[type="tel"] {
+            width: 100%;
+            padding: 0.55rem 0.7rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        .field input:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+
+        .field-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .field-row .field { flex: 1 1 160px; }
+
+        .field-check { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.9rem; }
+        .field-check label { font-weight: 500; display: inline; }
+
+        .field-error { color: #b91c1c; font-size: 0.8rem; margin-top: 0.25rem; }
+
+        .alert {
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .alert-error { background: #fee2e2; color: #991b1b; }
+        .alert-success { background: #dcfce7; color: #166534; }
+        .alert-info { background: #dbeafe; color: #1e40af; }
+
+        .verify-banner {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1rem;
+            justify-content: center;
+            align-items: center;
+            background: #fef3c7;
+            color: #92400e;
+            padding: 0.6rem 1rem;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+
+        .verify-banner-btn { color: #92400e; text-decoration: underline; font-weight: 600; }
+
+        .form-box .btn { width: 100%; padding: 0.65rem; font-size: 1rem; }
+
+        .field textarea {
+            width: 100%;
+            padding: 0.55rem 0.7rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font: inherit;
+            resize: vertical;
+        }
+
+        .field input[type="datetime-local"] {
+            width: 100%;
+            padding: 0.5rem 0.7rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font: inherit;
+        }
+
+        .request-form { margin-top: 1rem; max-width: 640px; }
+
+        .badge-owner { background: #dcfce7; color: #166534; }
+
+        .muted { color: var(--text-muted); font-size: 0.85rem; }
+
+        .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
+
+        .bookings-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .bookings-table th,
+        .bookings-table td {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        .bookings-table th { font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); }
+        .bookings-table a { color: var(--primary); font-weight: 600; text-decoration: none; }
+
+        .estado {
+            display: inline-block;
+            padding: 0.15rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+
+        .estado-pendiente { background: #fef3c7; color: #92400e; }
+        .estado-aceptada { background: #dbeafe; color: #1e40af; }
+        .estado-completada { background: #dcfce7; color: #166534; }
+        .estado-rechazada { background: #fee2e2; color: #991b1b; }
+        .estado-cancelada { background: #f1f5f9; color: #475569; }
+
+        .btn-google {
+            display: block;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-google:hover { background: var(--bg); }
+
+        .form-footer { margin-top: 1rem; text-align: center; font-size: 0.9rem; color: var(--text-muted); }
+        .form-footer a { color: var(--primary); }
+
+        /* ---------- Componentes añadidos: catálogo, paneles, reseñas ---------- */
+        .page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+        .page-head h1 { margin: 0; }
+        .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+        .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border) !important; }
+        .btn-secondary:hover { background: var(--bg); color: var(--text); }
+        .btn-danger { background: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+        .stars { color: #f59e0b; letter-spacing: 1px; white-space: nowrap; }
+        .rating { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
+        .rating strong { font-size: 1rem; }
+        .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+        .filters .field { margin: 0; flex: 1 1 160px; }
+        .field select, .field input[type="number"], .field input[type="url"], .field input[type="search"], .field input[type="file"] {
+            width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; background: #fff;
+        }
+        .card .meta { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.35rem; }
+        .card-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+        .badge-off { background: #f1f5f9; color: #475569; }
+        .badge-warn { background: #fef3c7; color: #92400e; }
+        .badge-ok { background: #dcfce7; color: #166534; }
+        .badge-admin { background: #ede9fe; color: #5b21b6; }
+        .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+        .gallery figure { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .gallery img { width: 100%; height: 130px; object-fit: cover; display: block; }
+        .gallery figcaption { padding: 0.4rem 0.5rem; font-size: 0.75rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 0.25rem; align-items: center; }
+        .reviews { list-style: none; margin-top: 1rem; display: grid; gap: 0.75rem; }
+        .review { border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; background: var(--surface); }
+        .review-head { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+        .review p { margin-top: 0.4rem; color: #334155; }
+        .avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #dbeafe; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #1e40af; font-size: 1.3rem; flex-shrink: 0; }
+        .profile-head { display: flex; gap: 1rem; align-items: center; }
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+        .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; }
+        .stat .num { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .stat .lbl { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; }
+        .section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-top: 1.5rem; }
+        .section h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+        .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+        .dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; font-size: 0.9rem; }
+        .dl dt { color: var(--text-muted); }
+        .map { width: 100%; height: 260px; border: 1px solid var(--border); border-radius: 8px; margin-top: 0.75rem; }
+        .tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 1rem; }
+        .tabs a { padding: 0.3rem 0.8rem; border-radius: 9999px; border: 1px solid var(--border); text-decoration: none; color: var(--text); font-size: 0.85rem; background: var(--surface); }
+        .tabs a.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .inline-review { margin-top: 0.6rem; padding: 0.75rem; background: var(--bg); border-radius: 6px; }
+        .inline-review .field { margin-bottom: 0.5rem; }
+        .star-input { display: inline-flex; flex-direction: row-reverse; gap: 0.15rem; }
+        .star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .star-input label { font-size: 1.5rem; color: #cbd5e1; cursor: pointer; line-height: 1; }
+        .star-input input:checked ~ label, .star-input label:hover, .star-input label:hover ~ label { color: #f59e0b; }
+        .star-input input:focus-visible + label { outline: 2px solid var(--primary); border-radius: 4px; }
+        .realtime-banner { position: sticky; top: 0; z-index: 5; display: none; }
+        .danger-zone { border-color: #fecaca; }
+        .danger-zone h2 { color: #b91c1c; }
+        .small-form { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .small-form select { padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 0.85rem; }
+        header { flex-wrap: wrap; gap: 0.75rem; }
+        nav { flex-wrap: wrap; gap: 1rem; }
     </style>
 </head>
 <body>
     <header>
         <a href="/" class="brand">Marketplace Servicios</a>
-        <nav>
-            <a href="/">Inicio</a>
-            <a href="/servicios">Servicios</a>
-        </nav>
+        {{> nav}}
     </header>
 
+    {{> verify-banner}}
+
     <main>
+        {{> aviso}}
         {{{body}}}
     </main>
 </body>

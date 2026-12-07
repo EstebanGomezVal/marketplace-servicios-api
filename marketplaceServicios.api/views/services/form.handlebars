@@ -1,0 +1,68 @@
+<div class="form-box" style="max-width: 640px;">
+    <h1>{{title}}</h1>
+    {{> flash}}
+
+    <form method="POST" action="{{#if nuevo}}/servicios/nuevo{{else}}/servicios/{{servicio._id}}/editar{{/if}}" novalidate>
+        {{#if nuevo}}
+            {{#if esAdmin}}
+                <div class="field">
+                    <label for="proveedor">Proveedor que ofrece el servicio</label>
+                    <select id="proveedor" name="proveedor" required>
+                        <option value="">Elige un proveedor…</option>
+                        {{#each proveedores}}
+                            <option value="{{_id}}" {{#if (eq _id ../values.proveedor)}}selected{{/if}}>{{nombre}} — {{correo}}</option>
+                        {{/each}}
+                    </select>
+                    {{#if errors.proveedor}}<p class="field-error">{{errors.proveedor}}</p>{{/if}}
+                    {{#unless proveedores.length}}<p class="muted">No hay perfiles de proveedor. Crea uno primero en <a href="/proveedores/nuevo">/proveedores/nuevo</a>.</p>{{/unless}}
+                </div>
+            {{/if}}
+        {{/if}}
+
+        <div class="field">
+            <label for="titulo">Título</label>
+            <input type="text" id="titulo" name="titulo" value="{{values.titulo}}" maxlength="120" required>
+            {{#if errors.titulo}}<p class="field-error">{{errors.titulo}}</p>{{/if}}
+        </div>
+
+        <div class="field">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" name="descripcion" rows="4" required>{{values.descripcion}}</textarea>
+            {{#if errors.descripcion}}<p class="field-error">{{errors.descripcion}}</p>{{/if}}
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="categoria">Categoría</label>
+                <select id="categoria" name="categoria" required>
+                    <option value="">Elige…</option>
+                    {{#each categorias}}<option value="{{this}}" {{#if (eq this ../values.categoria)}}selected{{/if}}>{{this}}</option>{{/each}}
+                </select>
+                {{#if errors.categoria}}<p class="field-error">{{errors.categoria}}</p>{{/if}}
+            </div>
+            <div class="field">
+                <label for="precio">Precio (MXN)</label>
+                <input type="number" id="precio" name="precio" value="{{values.precio}}" min="0" step="0.01" required>
+                {{#if errors.precio}}<p class="field-error">{{errors.precio}}</p>{{/if}}
+            </div>
+            <div class="field">
+                <label for="tipoPrecio">Tipo de precio</label>
+                <select id="tipoPrecio" name="tipoPrecio" required>
+                    <option value="">Elige…</option>
+                    {{#each tiposPrecio}}<option value="{{this}}" {{#if (eq this ../values.tipoPrecio)}}selected{{/if}}>{{this}}</option>{{/each}}
+                </select>
+                {{#if errors.tipoPrecio}}<p class="field-error">{{errors.tipoPrecio}}</p>{{/if}}
+            </div>
+        </div>
+
+        <div class="field field-check">
+            <input type="checkbox" id="activo" name="activo" {{#if values.activo}}checked{{/if}}>
+            <label for="activo">Activo (visible en el catálogo y se puede solicitar)</label>
+        </div>
+
+        <div class="actions">
+            <button type="submit" class="btn" style="width: auto;">{{#if nuevo}}Publicar servicio{{else}}Guardar cambios{{/if}}</button>
+            <a href="{{#if nuevo}}/panel{{else}}/servicios/{{servicio._id}}{{/if}}" class="btn btn-secondary" style="width: auto;">Cancelar</a>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,103 @@
+<div>
+    <div class="page-head">
+        <div class="profile-head">
+            {{#if usuario.fotoPerfil}}
+                <img class="avatar" src="{{safeUrl usuario.fotoPerfil}}" alt="" referrerpolicy="no-referrer" style="width: 72px; height: 72px;">
+            {{else}}
+                <span class="avatar" aria-hidden="true" style="width: 72px; height: 72px;">{{usuario.nombre.[0]}}</span>
+            {{/if}}
+            <div>
+                <h1>{{usuario.nombre}} {{usuario.apellido}}</h1>
+                <span class="badge {{#if (eq usuario.rol "admin")}}badge-admin{{else if (eq usuario.rol "proveedor")}}badge-owner{{/if}}" style="text-transform: capitalize;">{{usuario.rol}}</span>
+                {{#if usuario.emailVerified}}<span class="badge badge-ok">Correo verificado</span>{{else}}<span class="badge badge-warn">Correo sin verificar</span>{{/if}}
+                {{#if conGoogle}}<span class="badge">Vinculada con Google</span>{{/if}}
+            </div>
+        </div>
+    </div>
+
+    <div class="two-col">
+        <section class="section">
+            <h2>Mis datos</h2>
+            {{> flash}}
+            <form method="POST" action="/mi-cuenta" novalidate>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="nombre">Nombre</label>
+                        <input type="text" id="nombre" name="nombre" value="{{values.nombre}}" required>
+                        {{#if errors.nombre}}<p class="field-error">{{errors.nombre}}</p>{{/if}}
+                    </div>
+                    <div class="field">
+                        <label for="apellido">Apellido</label>
+                        <input type="text" id="apellido" name="apellido" value="{{values.apellido}}" required>
+                        {{#if errors.apellido}}<p class="field-error">{{errors.apellido}}</p>{{/if}}
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="telefono">Teléfono</label>
+                        <input type="tel" id="telefono" name="telefono" value="{{values.telefono}}" inputmode="numeric" maxlength="10" placeholder="10 dígitos">
+                        {{#if errors.telefono}}<p class="field-error">{{errors.telefono}}</p>{{/if}}
+                    </div>
+                    <div class="field">
+                        <label for="ciudad">Ciudad</label>
+                        <input type="text" id="ciudad" name="ciudad" value="{{values.ciudad}}">
+                        {{#if errors.ciudad}}<p class="field-error">{{errors.ciudad}}</p>{{/if}}
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="fotoPerfil">Foto de perfil (URL de una imagen)</label>
+                    <input type="url" id="fotoPerfil" name="fotoPerfil" value="{{values.fotoPerfil}}" placeholder="https://…">
+                    {{#if errors.fotoPerfil}}<p class="field-error">{{errors.fotoPerfil}}</p>{{/if}}
+                </div>
+                <button type="submit" class="btn" style="width: auto;">Guardar cambios</button>
+            </form>
+        </section>
+
+        <section class="section">
+            <h2>Cuenta</h2>
+            <dl class="dl">
+                <dt>Correo</dt><dd>{{usuario.correo}}</dd>
+                <dt>Rol</dt><dd style="text-transform: capitalize;">{{usuario.rol}}</dd>
+                <dt>Verificación</dt><dd>{{#if usuario.emailVerified}}Verificado{{else}}Pendiente{{/if}}</dd>
+                <dt>Inicio de sesión</dt><dd>{{#if conGoogle}}Google{{else}}Correo y contraseña{{/if}}</dd>
+                <dt>Miembro desde</dt><dd>{{fechaCorta usuario.createdAt}}</dd>
+                <dt>Última actualización</dt><dd>{{fecha usuario.updatedAt}}</dd>
+                <dt>Solicitudes hechas</dt><dd><a href="/mis-solicitudes">{{solicitudes}}</a></dd>
+                <dt>Reseñas escritas</dt><dd>{{resenas.length}}</dd>
+                {{#if perfil}}<dt>Perfil de proveedor</dt><dd><a href="/proveedores/{{perfil._id}}">Ver perfil</a> · <a href="/panel">Panel</a></dd>{{/if}}
+            </dl>
+            <p class="muted" style="margin-top: 1rem;">El correo no se puede cambiar desde aquí. Para cambiar tu contraseña usa <a href="/olvide-password">¿Olvidaste tu contraseña?</a> (cierra sesión antes).</p>
+            {{#if (eq usuario.rol "proveedor")}}{{#unless perfil}}
+                <p style="margin-top: 1rem;"><a href="/proveedores/nuevo" class="btn">Crear mi perfil de proveedor</a></p>
+            {{/unless}}{{/if}}
+        </section>
+    </div>
+
+    {{#if resenas.length}}
+        <section class="section">
+            <h2>Mis reseñas</h2>
+            <ul class="reviews">
+                {{#each resenas}}
+                    <li class="review">
+                        <div class="review-head">
+                            <span><span class="stars">{{stars calificacion}}</span> {{#if servicio}}<a href="/servicios/{{servicio._id}}">{{servicio.titulo}}</a>{{/if}}</span>
+                            <span class="muted">{{fechaCorta createdAt}}</span>
+                        </div>
+                        <p>{{comentario}}</p>
+                        <div class="card-actions"><a href="/resenas/{{_id}}/editar" class="btn btn-secondary btn-sm">Editar</a></div>
+                    </li>
+                {{/each}}
+            </ul>
+        </section>
+    {{/if}}
+
+    <section class="section danger-zone">
+        <h2>Eliminar mi cuenta</h2>
+        <p class="muted">Tu cuenta deja de funcionar{{#if perfil}} y se ocultan tu perfil de proveedor y todos tus servicios{{/if}}. Escribe <strong>ELIMINAR</strong> para confirmar.</p>
+        <form method="POST" action="/mi-cuenta/eliminar" class="small-form" style="margin-top: 0.75rem;">
+            <input type="text" name="confirmar" autocomplete="off" aria-label="Escribe ELIMINAR" style="padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit;">
+            <button type="submit" class="btn btn-danger">Eliminar cuenta</button>
+        </form>
+        {{#if errors.confirmar}}<p class="field-error">{{errors.confirmar}}</p>{{/if}}
+    </section>
+</div>

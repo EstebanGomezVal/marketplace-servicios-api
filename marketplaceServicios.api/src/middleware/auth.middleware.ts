@@ -1,79 +1,104 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import Usuario from '../models/Usuario.model';
+import usuarioModel from '../models/Usuario.model';
 import { httpStatus } from '../constants/httpsNumbers';
 
-export interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    rol: 'cliente' | 'proveedor' | 'admin';
-  };
+type Rol = 'cliente' | 'proveedor' | 'admin';
+
+interface JwtPayload {
+  id?: string;
+  sub?: string;
+  rol?: string;
 }
 
-/**
- * Middleware de Autenticación
+// Bearer primero, luego la cookie "token". Compartido con el handshake de Socket.IO.
+export const extractToken = (authHeader: string | undefined, cookieToken: string | undefined): string | null => {
+  if (authHeader?.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  if (cookieToken) return cookieToken;
+  return null;
+};
+
+const getToken = (req: Request): string | null =>
+  extractToken(
+    req.headers.authorization,
+    (req as Request & { cookies?: { token?: string } }).cookies?.token
+  );
+
+export type AuthResult =
+  | { ok: true; user: { id: string; rol: Rol } }
+  | { ok: false; message: string };
+
+/*
+ * Validación del JWT compartida por requireAuth (HTTP) y el handshake de Socket.IO.
+ * Verifica firma/expiración y que el usuario exista y no esté eliminado.
+ * Puede lanzar si falla la base de datos.
  */
-export const authentication = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
+export const resolveUserFromToken = async (token: string | null | undefined): Promise<AuthResult> => {
+  if (!token) return { ok: false, message: 'Token no proporcionado' };
+
+  const secret = process.env.JWT_SECRET || 'secreto_temporal';
+  let payload: JwtPayload;
+
   try {
-    const authHeader = req.headers.authorization;
-    let token: string | undefined;
+    payload = jwt.verify(token, secret) as JwtPayload;
+  } catch {
+    return { ok: false, message: 'Token inválido o expirado' };
+  }
 
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.split(' ')[1];
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
-    }
+  const userId = payload.id ?? payload.sub;
+  if (!userId) return { ok: false, message: 'Token inválido' };
 
-    if (!token) {
-      res.status(httpStatus.UNAUTHORIZED).json({ error: { message: 'No autorizado. Token no proporcionado' } });
+  const usuario = await usuarioModel.findById(userId).select('_id rol isDeleted');
+
+  if (!usuario || usuario.isDeleted) {
+    return { ok: false, message: 'Usuario no encontrado o eliminado' };
+  }
+
+  return { ok: true, user: { id: String(usuario._id), rol: usuario.rol as Rol } };
+};
+
+// requireAuth / authentication
+export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await resolveUserFromToken(getToken(req));
+
+    if (!result.ok) {
+      res.status(httpStatus.UNAUTHORIZED).json({
+        error: { message: result.message }
+      });
       return;
     }
 
-    const secret = process.env.JWT_SECRET || 'secreto_temporal';
-    const decoded = jwt.verify(token, secret) as any;
-
-    const usuario = await Usuario.findOne({ 
-      _id: decoded.id || decoded.sub, 
-      isDeleted: { $ne: true } 
-    }).lean();
-
-    if (!usuario) {
-      res.status(httpStatus.UNAUTHORIZED).json({ error: { message: 'No autorizado. El usuario ya no existe' } });
-      return;
-    }
-
-    // Guardamos id en string y el rol directo de la BD
-    req.user = {
-      id: usuario._id.toString(),
-      rol: usuario.rol as 'cliente' | 'proveedor' | 'admin'
-    };
+    req.user = result.user;
 
     next();
-  } catch (error) {
-    res.status(httpStatus.UNAUTHORIZED).json({ error: { message: 'Token inválido o expirado' } });
-    return;
+  } catch {
+    res.status(httpStatus.UNAUTHORIZED).json({
+      error: { message: 'Error de autenticación' }
+    });
   }
 };
 
-/**
- * Middleware de Autorización por Rol
- */
-export const allowRole = (...allowedRoles: string[]) => {
-  return (req: Request, res: Response, next: NextFunction): void => {
+// Alias para las rutas que ya importan authentication
+export const authentication = requireAuth;
+
+// 403 si req.user.rol no está en la lista
+// Nunca responde y llama a next() a la vez
+export const allowRoles = (...roles: Rol[]) => {
+  return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
-      res.status(httpStatus.UNAUTHORIZED).json({ error: { message: 'No autorizado. Inicie sesión primero' } });
+      res.status(httpStatus.UNAUTHORIZED).json({
+        error: { message: 'No autenticado' }
+      });
       return;
     }
 
-    const userRole = req.user.rol;
-    const normalizedAllowed = allowedRoles.map(r => (r === 'admins' ? 'admin' : r));
-
-    if (!normalizedAllowed.includes(userRole)) {
-      res.status(httpStatus.FORBIDDEN).json({ error: { message: 'Acceso prohibido. Permisos insuficientes' } });
+    if (!roles.includes(req.user.rol)) {
+      res.status(httpStatus.FORBIDDEN).json({
+        error: { message: 'No tienes permiso para realizar esta acción' }
+      });
       return;
     }
 
@@ -81,5 +106,11 @@ export const allowRole = (...allowedRoles: string[]) => {
   };
 };
 
-export const requireAuth = authentication;
-export const allowRoles = allowRole;
+/** Alias compatible con rutas actuales (acepta varios roles) */
+export const allowRole = (...roles: string[]) => {
+  const normalized = roles
+    .map((r) => (r === 'admins' ? 'admin' : r))
+    .filter((r): r is Rol => ['cliente', 'proveedor', 'admin'].includes(r));
+
+  return allowRoles(...normalized);
+};

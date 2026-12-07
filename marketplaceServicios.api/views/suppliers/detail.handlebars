@@ -1,0 +1,77 @@
+<div>
+    <a href="/proveedores">&larr; Todos los proveedores</a>
+
+    <div class="detail-box">
+        <div class="page-head">
+            <div class="profile-head">
+                {{#if proveedor.usuario.fotoPerfil}}
+                    <img class="avatar" src="{{safeUrl proveedor.usuario.fotoPerfil}}" alt="" referrerpolicy="no-referrer" style="width: 80px; height: 80px;">
+                {{else}}
+                    <span class="avatar" aria-hidden="true" style="width: 80px; height: 80px; font-size: 1.8rem;">{{proveedor.usuario.nombre.[0]}}</span>
+                {{/if}}
+                <div>
+                    <h1>{{proveedor.usuario.nombre}} {{proveedor.usuario.apellido}}</h1>
+                    {{> rating rating=rating}}
+                    <div style="margin-top: 0.35rem;">
+                        {{#if (eq proveedor.disponible false)}}<span class="badge badge-warn">No disponible por ahora</span>{{else}}<span class="badge badge-ok">Disponible</span>{{/if}}
+                        {{#if esDueno}}<span class="badge badge-owner">Es tu perfil</span>{{/if}}
+                    </div>
+                </div>
+            </div>
+            {{#if puedeEditar}}
+                <div class="actions">
+                    <a href="/proveedores/{{proveedor._id}}/editar" class="btn btn-secondary">Editar perfil</a>
+                    <a href="/servicios/nuevo?proveedor={{proveedor._id}}" class="btn">+ Servicio</a>
+                </div>
+            {{/if}}
+        </div>
+
+        <div class="two-col" style="margin-top: 1.5rem;">
+            <div>
+                <h3>Acerca de</h3>
+                <p style="margin-top: 0.5rem; color: #334155; white-space: pre-line;">{{proveedor.descripcion}}</p>
+            </div>
+            <dl class="dl">
+                <dt>Experiencia</dt><dd>{{proveedor.experienciaAnios}} años</dd>
+                {{#if proveedor.usuario.ciudad}}<dt>Ciudad</dt><dd>{{proveedor.usuario.ciudad}}</dd>{{/if}}
+                {{#if proveedor.zonaCobertura.length}}<dt>Zonas</dt><dd>{{join proveedor.zonaCobertura ", "}}</dd>{{/if}}
+                {{#if proveedor.usuario.telefono}}<dt>Teléfono</dt><dd>{{proveedor.usuario.telefono}}</dd>{{/if}}
+                {{#if proveedor.usuario.correo}}<dt>Correo</dt><dd>{{proveedor.usuario.correo}}</dd>{{/if}}
+                <dt>En la plataforma desde</dt><dd>{{fechaCorta proveedor.createdAt}}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <section class="section">
+        <h2>Servicios</h2>
+        {{#if servicios.length}}
+            <div class="card-grid" style="margin-top: 0.5rem;">
+                {{#each servicios}}{{> service-card}}{{/each}}
+            </div>
+        {{else}}
+            <p class="muted">Este proveedor no tiene servicios publicados.</p>
+        {{/if}}
+    </section>
+
+    {{> supplier-photos fotos=fotos legacy=proveedor.fotosTrabajos proveedorId=proveedor._id puedeEditar=puedeEditar storageListo=storageListo maxFotoKb=maxFotoKb}}
+    {{> supplier-location ubicacion=proveedor.ubicacion mapa=mapa proveedorId=proveedor._id puedeEditar=puedeEditar}}
+
+    <section class="section" id="resenas">
+        <h2>Reseñas de sus clientes</h2>
+        {{#if reviews.length}}
+            <ul class="reviews">
+                {{#each reviews}}
+                    <li class="review">
+                        <div class="review-head">
+                            <span><span class="stars">{{stars calificacion}}</span> <strong>{{usuario.nombre}} {{usuario.apellido}}</strong>{{#if servicio}} · <a href="/servicios/{{servicio._id}}">{{servicio.titulo}}</a>{{/if}}</span>
+                            <span class="muted">{{fechaCorta createdAt}}</span>
+                        </div>
+                        <p>{{comentario}}</p>
+                    </li>
+                {{/each}}
+            </ul>
+        {{else}}
+            <p class="muted">Aún no tiene reseñas.</p>
+        {{/if}}
+    </section>
+</div>

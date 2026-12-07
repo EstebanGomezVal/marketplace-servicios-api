@@ -1,0 +1,155 @@
+<div>
+    <div class="page-head">
+        <h1>Administración</h1>
+        <div class="actions">
+            <a href="/servicios/nuevo" class="btn btn-secondary">+ Servicio</a>
+            <a href="/proveedores/nuevo" class="btn btn-secondary">+ Perfil de proveedor</a>
+            <a href="/mis-solicitudes" class="btn">Ver solicitudes</a>
+        </div>
+    </div>
+
+    <div class="stat-grid">
+        <div class="stat"><div class="num">{{resumen.usuarios}}</div><div class="lbl">Usuarios</div></div>
+        <div class="stat"><div class="num">{{resumen.clientes}}</div><div class="lbl">Clientes</div></div>
+        <div class="stat"><div class="num">{{resumen.proveedores}}</div><div class="lbl">Perfiles de proveedor</div></div>
+        <div class="stat"><div class="num">{{resumen.admins}}</div><div class="lbl">Admins</div></div>
+        <div class="stat"><div class="num">{{resumen.sinVerificar}}</div><div class="lbl">Sin verificar</div></div>
+        <div class="stat"><div class="num">{{resumen.servicios}}</div><div class="lbl">Servicios ({{resumen.serviciosInactivos}} inactivos)</div></div>
+        <a class="stat" href="/mis-solicitudes" style="text-decoration: none; color: inherit;"><div class="num">{{resumen.solicitudes}}</div><div class="lbl">Solicitudes</div></a>
+        <div class="stat"><div class="num">{{resumen.resenas}}</div><div class="lbl">Reseñas</div></div>
+        <div class="stat"><div class="num">{{resumen.fotos}}</div><div class="lbl">Fotos</div></div>
+    </div>
+    <div class="tabs">
+        {{#each resumen.estados}}<a href="/mis-solicitudes?estado={{estado}}" style="text-transform: capitalize;">{{estado}}: {{total}}</a>{{/each}}
+    </div>
+
+    <section class="section" id="usuarios">
+        <div class="page-head">
+            <h2 style="margin: 0;">Usuarios</h2>
+            <form method="GET" action="/admin" class="small-form" role="search">
+                <input type="search" name="q" value="{{q}}" placeholder="Buscar nombre, correo, ciudad, rol" maxlength="100" style="padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit;">
+                <button type="submit" class="btn btn-secondary btn-sm">Buscar</button>
+                {{#if q}}<a href="/admin" class="btn btn-secondary btn-sm">Limpiar</a>{{/if}}
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table class="bookings-table">
+                <thead><tr><th>Usuario</th><th>Contacto</th><th>Estado</th><th>Alta</th><th>Rol</th><th></th></tr></thead>
+                <tbody>
+                    {{#each usuarios}}
+                        <tr>
+                            <td>
+                                <strong>{{nombre}} {{apellido}}</strong>
+                                {{#if perfilProveedor}}<div><a href="/proveedores/{{perfilProveedor}}">Perfil de proveedor</a></div>{{/if}}
+                            </td>
+                            <td>{{correo}}{{#if telefono}}<div class="muted">Tel. {{telefono}}</div>{{/if}}{{#if ciudad}}<div class="muted">{{ciudad}}</div>{{/if}}</td>
+                            <td>
+                                {{#if emailVerified}}<span class="badge badge-ok">Verificado</span>{{else}}<span class="badge badge-warn">Sin verificar</span>{{/if}}
+                                {{#if googleId}}<span class="badge">Google</span>{{/if}}
+                            </td>
+                            <td class="muted">{{fechaCorta createdAt}}</td>
+                            <td>
+                                {{#if (eq _id ../yo)}}
+                                    <span class="badge badge-admin">{{rol}} (tú)</span>
+                                {{else}}
+                                    <form method="POST" action="/admin/usuarios/{{_id}}/rol" class="small-form">
+                                        <select name="rol" aria-label="Rol de {{nombre}}">
+                                            {{#each ../roles}}<option value="{{this}}" {{#if (eq this ../rol)}}selected{{/if}}>{{this}}</option>{{/each}}
+                                        </select>
+                                        <button type="submit" class="btn btn-secondary btn-sm">Cambiar</button>
+                                    </form>
+                                {{/if}}
+                            </td>
+                            <td>
+                                {{#if (ne _id ../yo)}}
+                                    <form method="POST" action="/admin/usuarios/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar este usuario? Si es proveedor, también se ocultan su perfil y servicios.');">
+                                        <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                    </form>
+                                {{/if}}
+                            </td>
+                        </tr>
+                    {{else}}
+                        <tr><td colspan="6" class="muted">Ningún usuario coincide.</td></tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section" id="proveedores">
+        <h2>Proveedores</h2>
+        <div class="table-wrap" style="margin-top: 0;">
+            <table class="bookings-table">
+                <thead><tr><th>Proveedor</th><th>Experiencia / zonas</th><th>Calificación</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                    {{#each proveedores}}
+                        <tr>
+                            <td><a href="/proveedores/{{_id}}">{{usuario.nombre}} {{usuario.apellido}}</a><div class="muted">{{usuario.correo}}</div></td>
+                            <td>{{experienciaAnios}} años<div class="muted">{{join zonaCobertura ", "}}</div></td>
+                            <td>{{> rating rating=rating}}</td>
+                            <td>{{#if (eq disponible false)}}<span class="badge badge-warn">No disponible</span>{{else}}<span class="badge badge-ok">Disponible</span>{{/if}}{{#if ubicacion}}<div class="muted">Ubicado</div>{{/if}}</td>
+                            <td><a href="/proveedores/{{_id}}/editar" class="btn btn-secondary btn-sm">Editar</a></td>
+                        </tr>
+                    {{else}}
+                        <tr><td colspan="5" class="muted">No hay perfiles de proveedor.</td></tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section" id="servicios">
+        <h2>Servicios (incluye inactivos)</h2>
+        <div class="table-wrap" style="margin-top: 0;">
+            <table class="bookings-table">
+                <thead><tr><th>Servicio</th><th>Proveedor</th><th>Precio</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                    {{#each servicios}}
+                        <tr>
+                            <td><a href="/servicios/{{_id}}">{{titulo}}</a><div class="muted">{{categoria}}</div></td>
+                            <td>{{#if proveedor.usuario}}<a href="/proveedores/{{proveedor._id}}">{{proveedor.usuario.nombre}} {{proveedor.usuario.apellido}}</a>{{else}}<span class="muted">—</span>{{/if}}</td>
+                            <td>{{dinero precio}}<div class="muted">{{tipoPrecio}}</div></td>
+                            <td>{{#if (eq activo false)}}<span class="estado estado-cancelada">Inactivo</span>{{else}}<span class="estado estado-completada">Activo</span>{{/if}}</td>
+                            <td><div class="actions">
+                                <a href="/servicios/{{_id}}/editar" class="btn btn-secondary btn-sm">Editar</a>
+                                <form method="POST" action="/servicios/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar este servicio?');">
+                                    <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                </form>
+                            </div></td>
+                        </tr>
+                    {{else}}
+                        <tr><td colspan="5" class="muted">No hay servicios.</td></tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section" id="resenas">
+        <h2>Reseñas (moderación)</h2>
+        {{#if reviews.length}}
+            <ul class="reviews">
+                {{#each reviews}}
+                    <li class="review">
+                        <div class="review-head">
+                            <span><span class="stars">{{stars calificacion}}</span> <strong>{{usuario.nombre}} {{usuario.apellido}}</strong>
+                                {{#if servicio}} sobre <a href="/servicios/{{servicio._id}}">{{servicio.titulo}}</a>{{/if}}
+                                {{#if proveedor.usuario}} · proveedor {{proveedor.usuario.nombre}} {{proveedor.usuario.apellido}}{{/if}}</span>
+                            <span class="muted">{{fechaCorta createdAt}}</span>
+                        </div>
+                        <p>{{comentario}}</p>
+                        <div class="card-actions">
+                            <a href="/resenas/{{_id}}/editar?volver=admin" class="btn btn-secondary btn-sm">Editar</a>
+                            <form method="POST" action="/resenas/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar esta reseña?');">
+                                <input type="hidden" name="volver" value="admin">
+                                <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                            </form>
+                        </div>
+                    </li>
+                {{/each}}
+            </ul>
+        {{else}}
+            <p class="muted">No hay reseñas.</p>
+        {{/if}}
+    </section>
+</div>

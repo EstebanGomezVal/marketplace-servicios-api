@@ -1,0 +1,94 @@
+<div>
+    {{> realtime}}
+
+    <div class="page-head">
+        <div>
+            <h1>Mi panel de proveedor</h1>
+            <div style="margin-top: 0.25rem;">{{> rating rating=rating}}
+                {{#if (eq perfil.disponible false)}}<span class="badge badge-warn" style="margin: 0 0 0 0.5rem;">Marcado como no disponible</span>{{else}}<span class="badge badge-ok" style="margin: 0 0 0 0.5rem;">Disponible</span>{{/if}}
+            </div>
+        </div>
+        <div class="actions">
+            <a href="/proveedores/{{perfil._id}}" class="btn btn-secondary">Ver mi perfil público</a>
+            <a href="/proveedores/{{perfil._id}}/editar" class="btn btn-secondary">Editar perfil</a>
+            <a href="/servicios/nuevo" class="btn">+ Publicar servicio</a>
+        </div>
+    </div>
+
+    <div class="stat-grid">
+        <a class="stat" href="/mis-solicitudes?estado=pendiente" style="text-decoration: none; color: inherit;"><div class="num">{{resumen.pendientes}}</div><div class="lbl">Pendientes</div></a>
+        <a class="stat" href="/mis-solicitudes?estado=aceptada" style="text-decoration: none; color: inherit;"><div class="num">{{resumen.aceptadas}}</div><div class="lbl">Aceptadas</div></a>
+        <a class="stat" href="/mis-solicitudes?estado=completada" style="text-decoration: none; color: inherit;"><div class="num">{{resumen.completadas}}</div><div class="lbl">Completadas</div></a>
+        <a class="stat" href="/mis-solicitudes" style="text-decoration: none; color: inherit;"><div class="num">{{resumen.total}}</div><div class="lbl">Solicitudes totales</div></a>
+        <div class="stat"><div class="num">{{servicios.length}}</div><div class="lbl">Servicios</div></div>
+        <div class="stat"><div class="num">{{#if rating}}{{rating.total}}{{else}}0{{/if}}</div><div class="lbl">Reseñas</div></div>
+    </div>
+
+    <section class="section">
+        <h2>Mis servicios</h2>
+        {{#if servicios.length}}
+            <div class="table-wrap" style="margin-top: 0;">
+                <table class="bookings-table">
+                    <thead><tr><th>Servicio</th><th>Precio</th><th>Calificación</th><th>Estado</th><th>Acciones</th></tr></thead>
+                    <tbody>
+                        {{#each servicios}}
+                            <tr>
+                                <td><a href="/servicios/{{_id}}">{{titulo}}</a><div class="muted">{{categoria}} · publicado {{fechaCorta createdAt}}</div></td>
+                                <td>{{dinero precio}}<div class="muted">{{tipoPrecio}}</div></td>
+                                <td>{{> rating rating=rating}}</td>
+                                <td>{{#if (eq activo false)}}<span class="estado estado-cancelada">Inactivo</span>{{else}}<span class="estado estado-completada">Activo</span>{{/if}}</td>
+                                <td>
+                                    <div class="actions">
+                                        <a href="/servicios/{{_id}}/editar" class="btn btn-secondary btn-sm">Editar</a>
+                                        <form method="POST" action="/servicios/{{_id}}/estado" class="inline-form">
+                                            <input type="hidden" name="volver" value="panel">
+                                            <input type="hidden" name="activo" value="{{#if (eq activo false)}}true{{else}}false{{/if}}">
+                                            <button type="submit" class="btn btn-secondary btn-sm">{{#if (eq activo false)}}Activar{{else}}Desactivar{{/if}}</button>
+                                        </form>
+                                        <form method="POST" action="/servicios/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar este servicio?');">
+                                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+            </div>
+        {{else}}
+            <p class="muted">Aún no publicas servicios. <a href="/servicios/nuevo">Publica el primero</a>.</p>
+        {{/if}}
+    </section>
+
+    <section class="section">
+        <h2>Mi perfil</h2>
+        <dl class="dl">
+            <dt>Descripción</dt><dd style="white-space: pre-line;">{{perfil.descripcion}}</dd>
+            <dt>Experiencia</dt><dd>{{perfil.experienciaAnios}} años</dd>
+            <dt>Zonas de cobertura</dt><dd>{{#if perfil.zonaCobertura.length}}{{join perfil.zonaCobertura ", "}}{{else}}<span class="muted">Sin zonas</span>{{/if}}</dd>
+            <dt>Creado</dt><dd>{{fechaCorta perfil.createdAt}}</dd>
+        </dl>
+    </section>
+
+    {{> supplier-photos fotos=fotos legacy=perfil.fotosTrabajos proveedorId=perfil._id puedeEditar=true storageListo=storageListo maxFotoKb=maxFotoKb}}
+    {{> supplier-location ubicacion=perfil.ubicacion mapa=mapa proveedorId=perfil._id puedeEditar=true}}
+
+    <section class="section">
+        <h2>Últimas reseñas</h2>
+        {{#if ultimasResenas.length}}
+            <ul class="reviews">
+                {{#each ultimasResenas}}
+                    <li class="review">
+                        <div class="review-head">
+                            <span><span class="stars">{{stars calificacion}}</span> <strong>{{usuario.nombre}} {{usuario.apellido}}</strong>{{#if servicio}} · {{servicio.titulo}}{{/if}}</span>
+                            <span class="muted">{{fechaCorta createdAt}}</span>
+                        </div>
+                        <p>{{comentario}}</p>
+                    </li>
+                {{/each}}
+            </ul>
+        {{else}}
+            <p class="muted">Cuando completes servicios, tus clientes podrán calificarte.</p>
+        {{/if}}
+    </section>
+</div>

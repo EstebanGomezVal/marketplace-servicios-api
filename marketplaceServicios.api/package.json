@@ -7,7 +7,11 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "seed": "tsx src/scripts/seed.ts",
+    "seed:dist": "node dist/scripts/seed.js",
+    "socket:demo": "tsx src/scripts/socket-demo.ts"
   },
   "repository": {
     "type": "git",
@@ -16,11 +20,16 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": ">=24"
+  },
   "bugs": {
     "url": "https://github.com/EstebanGomezVal/marketplace-servicios-api/issues"
   },
   "homepage": "https://github.com/EstebanGomezVal/marketplace-servicios-api#readme",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1180.0",
+    "@aws-sdk/s3-request-presigner": "^3.1180.0",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
@@ -30,9 +39,15 @@
     "express-handlebars": "^8.0.3",
     "google-auth-library": "^11.3.3",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.11.2",
+    "mongoose": "^9.13.2",
+    "multer": "^2.5.0",
+    "nodemailer": "10.2.1",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
+    "pino": "10.4.0",
+    "socket.io": "^4.8.4",
+    "swagger-jsdoc": "6.3.0",
+    "swagger-ui-express": "5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,10 +57,20 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.5",
     "@types/passport": "^1.0.17",
     "@types/passport-google-oauth20": "^2.0.17",
+    "@types/swagger-jsdoc": "6.0.4",
+    "@types/swagger-ui-express": "4.1.8",
+    "pino-pretty": "13.2.0",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "swagger-ui-dist": "5.34.0",
+    "glob": "^14.0.8",
+    "ws": "^8.23.0"
   }
 }
