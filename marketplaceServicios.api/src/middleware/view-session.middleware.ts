@@ -1,17 +1,22 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import usuarioModel from '../models/Usuario.model';
+import { tokenCookieBase } from '../config/runtime';
 
 // Solo para rutas HTML. Nunca responde 401: si no hay sesión válida,
 // la petición sigue como anónima. La API usa auth.middleware.ts.
 
 export const TOKEN_COOKIE = 'token';
 
+// httpOnly + SameSite/Secure según el entorno (ver config/runtime.ts):
+// desarrollo → lax; producción → SameSite=None; Secure (cliente en otro dominio, requiere HTTPS)
 export const tokenCookieOptions = {
-    httpOnly: true,
-    sameSite: 'lax' as const,
+    ...tokenCookieBase,
     maxAge: 60 * 60 * 1000 // 1h, igual que el JWT
 };
+
+// Para borrarla hay que repetir los mismos atributos (sin maxAge)
+export const clearTokenCookieOptions = tokenCookieBase;
 
 export interface CurrentUser {
     id: string;
@@ -39,7 +44,7 @@ export const loadUser = async (req: Request, res: Response, next: NextFunction) 
 
         const usuario = await usuarioModel.findById(userId).select('nombre rol isDeleted emailVerified').lean();
         if (!usuario || usuario.isDeleted) {
-            res.clearCookie(TOKEN_COOKIE);
+            res.clearCookie(TOKEN_COOKIE, clearTokenCookieOptions);
             return next();
         }
 
@@ -52,7 +57,7 @@ export const loadUser = async (req: Request, res: Response, next: NextFunction) 
         res.locals.currentUser = currentUser;
     } catch {
         // Token inválido o expirado: se limpia y se sigue como anónimo
-        res.clearCookie(TOKEN_COOKIE);
+        res.clearCookie(TOKEN_COOKIE, clearTokenCookieOptions);
     }
 
     next();
