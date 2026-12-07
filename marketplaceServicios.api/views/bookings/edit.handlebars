@@ -1,0 +1,27 @@
+<div class="form-box" style="max-width: 560px;">
+    <h1>Editar solicitud</h1>
+    <p class="muted" style="margin-bottom: 1rem;">{{#if booking.servicio}}{{booking.servicio.titulo}} · {{/if}}solo se puede editar mientras está pendiente.</p>
+    {{> flash}}
+    <form method="POST" action="/solicitudes/{{booking._id}}/editar" novalidate>
+        <div class="field">
+            <label for="descripcion">¿Qué necesitas?</label>
+            <textarea id="descripcion" name="descripcion" rows="3">{{values.descripcion}}</textarea>
+            {{#if errors.descripcion}}<p class="field-error">{{errors.descripcion}}</p>{{/if}}
+        </div>
+        <div class="field">
+            <label for="direccion">Dirección</label>
+            <input type="text" id="direccion" name="direccion" value="{{values.direccion}}" autocomplete="street-address">
+            {{#if errors.direccion}}<p class="field-error">{{errors.direccion}}</p>{{/if}}
+        </div>
+        <div class="field">
+            <label for="fechaProgramada">Fecha deseada</label>
+            <input type="datetime-local" id="fechaProgramada" name="fechaProgramada" value="{{inputFecha values.fechaProgramada}}">
+            {{#if errors.fechaProgramada}}<p class="field-error">{{errors.fechaProgramada}}</p>{{/if}}
+        </div>
+        <p class="muted" style="margin-bottom: 1rem;">Los campos vacíos conservan su valor actual.</p>
+        <div class="actions">
+            <button type="submit" class="btn" style="width: auto;">Guardar</button>
+            <a href="/mis-solicitudes" class="btn btn-secondary" style="width: auto;">Cancelar</a>
+        </div>
+    </form>
+</div>

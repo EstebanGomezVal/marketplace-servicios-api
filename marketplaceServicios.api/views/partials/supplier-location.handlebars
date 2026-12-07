@@ -1,0 +1,21 @@
+{{!-- Parámetros: ubicacion, mapa, proveedorId, puedeEditar --}}
+<section class="section" id="ubicacion">
+    <h2>Ubicación</h2>
+    {{#if ubicacion}}
+        <p>{{ubicacion.displayName}}</p>
+        <p class="muted">Coordenadas {{ubicacion.lat}}, {{ubicacion.lng}} · buscado como “{{ubicacion.query}}” el {{fechaCorta ubicacion.geocodedAt}}</p>
+        {{#if mapa}}
+            <iframe class="map" src="{{mapa.embed}}" title="Mapa de la ubicación del proveedor" loading="lazy"></iframe>
+            <p><a href="{{mapa.enlace}}" target="_blank" rel="noopener">Abrir en OpenStreetMap</a></p>
+        {{/if}}
+    {{else}}
+        <p class="muted">Sin ubicación registrada.</p>
+    {{/if}}
+    {{#if puedeEditar}}
+        <form method="POST" action="/proveedores/{{proveedorId}}/ubicacion" class="small-form" style="margin-top: 0.75rem;">
+            <input type="text" name="query" placeholder="Dirección o colonia (vacío = primera zona + ciudad)" maxlength="200" style="flex: 1 1 260px; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit;">
+            <button type="submit" class="btn btn-sm">{{#if ubicacion}}Actualizar ubicación{{else}}Ubicar en el mapa{{/if}}</button>
+        </form>
+        <p class="muted" style="margin-top: 0.35rem;">Se busca con OpenStreetMap (Nominatim).</p>
+    {{/if}}
+</section>

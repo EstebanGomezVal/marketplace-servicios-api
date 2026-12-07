@@ -1,0 +1,24 @@
+{{!-- Avisos en tiempo real (Socket.IO, mismo servidor; la cookie de sesión autentica el socket) --}}
+<div class="alert alert-info realtime-banner" id="realtime-banner" role="status">
+    <span id="realtime-text">Hay novedades en tus solicitudes.</span>
+    <a href="" onclick="location.reload(); return false;" style="font-weight: 600; margin-left: 0.5rem;">Actualizar</a>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+    (function () {
+        if (typeof io !== 'function') return;
+        var banner = document.getElementById('realtime-banner');
+        var text = document.getElementById('realtime-text');
+        var socket = io({ withCredentials: true });
+        var mostrar = function (mensaje) {
+            text.textContent = mensaje;
+            banner.style.display = 'block';
+        };
+        socket.on('booking:created', function () {
+            mostrar('Recibiste una nueva solicitud.');
+        });
+        socket.on('booking:updated', function (e) {
+            mostrar('Una solicitud cambió a "' + e.status + '".');
+        });
+    })();
+</script>

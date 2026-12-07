@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import bookingModel, { EstadoBooking } from '../models/Booking.model';
+import bookingModel from '../models/Booking.model';
 import { httpStatus } from '../constants/httpsNumbers';
 import {
     BOOKING_POPULATE as POPULATE,
@@ -7,32 +7,11 @@ import {
     createBooking,
     listBookingsFor,
     loadBookingWithAccess,
-    notifyBookingStatusChange,
-    type Actor
+    updateBooking
 } from '../services/bookings.service';
 
-
-/*
- * Máquina de estados. Estado actual → estado destino → quién puede hacerlo.
- * rechazada, completada y cancelada son finales.
- */
-const TRANSICIONES: Record<EstadoBooking, Partial<Record<EstadoBooking, Actor[]>>> = {
-    pendiente: {
-        aceptada: ['proveedor', 'admin'],
-        rechazada: ['proveedor', 'admin'],
-        cancelada: ['cliente', 'admin']
-    },
-    aceptada: {
-        completada: ['proveedor', 'admin'],
-        cancelada: ['cliente', 'admin']
-    },
-    rechazada: {},
-    completada: {},
-    cancelada: {}
-};
-
-// Campos de detalle: solo el cliente (o admin) y solo mientras está pendiente
-const CAMPOS_DETALLE = ['descripcion', 'direccion', 'fechaProgramada'] as const;
+// Las reglas (máquina de estados, quién edita qué) viven en services/bookings.service.ts:
+// las comparten esta API y las vistas HTML.
 
 const notFound = (res: Response) => {
     res.status(httpStatus.NOT_FOUND).json({ error: { message: 'Reserva no encontrada' } });
@@ -89,18 +68,11 @@ export const obtenerBookingPorId = async (req: Request, res: Response) => {
 // PUT /bookings/:id
 export const actualizarBooking = async (req: Request, res: Response) => {
     try {
-        const acceso = await cargarConAcceso(String(req.params.id), req.user!);
-        if (!acceso) return notFound(res);
+        const result = await updateBooking(String(req.params.id), req.user!, req.body);
 
-        const { booking, actores } = acceso;
-        const estadoActual = booking.estado as EstadoBooking;
-        const { estado: estadoNuevo } = req.body as { estado?: EstadoBooking };
-
-        // 1) Cambios de detalle
-        const cambiosDetalle = CAMPOS_DETALLE.filter((campo) => req.body[campo] !== undefined);
-        if (cambiosDetalle.length > 0) {
-            const puedeEditar = actores.has('cliente') || actores.has('admin');
-            if (!puedeEditar || estadoActual !== 'pendiente') {
+        if (!result.ok) {
+            if (result.reason === 'NOT_FOUND') return notFound(res);
+            if (result.reason === 'DETAIL_LOCKED') {
                 res.status(httpStatus.CONFLICT).json({
                     error: {
                         message: 'Solo el cliente puede modificar los detalles y solo mientras la reserva está pendiente'
@@ -108,33 +80,17 @@ export const actualizarBooking = async (req: Request, res: Response) => {
                 });
                 return;
             }
-            for (const campo of cambiosDetalle) booking.set(campo, req.body[campo]);
+            res.status(httpStatus.CONFLICT).json({
+                error: {
+                    message: `Transición no permitida: ${result.estadoActual} → ${result.estadoNuevo}`,
+                    estadoActual: result.estadoActual,
+                    permitidas: result.permitidas
+                }
+            });
+            return;
         }
 
-        // 2) Cambio de estado
-        if (estadoNuevo !== undefined) {
-            const permitidos = TRANSICIONES[estadoActual][estadoNuevo];
-            const autorizado = permitidos?.some((actor) => actores.has(actor)) ?? false;
-
-            if (!autorizado) {
-                res.status(httpStatus.CONFLICT).json({
-                    error: {
-                        message: `Transición no permitida: ${estadoActual} → ${estadoNuevo}`,
-                        estadoActual,
-                        permitidas: Object.entries(TRANSICIONES[estadoActual])
-                            .filter(([, quien]) => quien?.some((actor) => actores.has(actor)))
-                            .map(([destino]) => destino)
-                    }
-                });
-                return;
-            }
-            booking.estado = estadoNuevo;
-        }
-
-        await booking.save();
-        const populated = await booking.populate(POPULATE);
-        notifyBookingStatusChange(populated, estadoActual); // correo al cliente si pasó a aceptada/completada
-        res.status(httpStatus.SUCCESFUL).json(populated);
+        res.status(httpStatus.SUCCESFUL).json(result.booking);
     } catch (error) {
         if (isCastError(error)) return notFound(res);
         if (error instanceof Error && error.name === 'ValidationError') {

@@ -1,4 +1,4 @@
-import bookingModel from '../models/Booking.model';
+import bookingModel, { type EstadoBooking } from '../models/Booking.model';
 import servicioModel from '../models/offering.model';
 import proveedorModel from '../models/Proveedor.model';
 import { bookingStatusEmail, EstadoNotificable, sendMailInBackground } from './mail.service';
@@ -12,9 +12,18 @@ const log = moduleLogger('bookings');
  * (/servicios/:id/solicitar, /mis-solicitudes).
  */
 
+// Cliente y proveedor necesitan contactarse: cada uno ve nombre, correo y teléfono del otro
 export const BOOKING_POPULATE = [
-    { path: 'servicio', select: 'titulo precio categoria' },
-    { path: 'usuario', select: 'nombre apellido correo' }
+    {
+        path: 'servicio',
+        select: 'titulo precio tipoPrecio categoria proveedor',
+        populate: {
+            path: 'proveedor',
+            select: 'usuario',
+            populate: { path: 'usuario', select: 'nombre apellido correo telefono' }
+        }
+    },
+    { path: 'usuario', select: 'nombre apellido correo telefono ciudad' }
 ];
 
 export const SERVICIO_NO_DISPONIBLE = 'SERVICIO_NO_DISPONIBLE';
@@ -215,4 +224,84 @@ export const listBookingsFor = async (user: SessionUser) => {
     }
 
     return bookingModel.find(filtro).populate(BOOKING_POPULATE).sort({ createdAt: -1 });
+};
+
+/* ---------- Cambios de una booking (API PUT /bookings/:id y vistas) ---------- */
+
+/*
+ * Máquina de estados. Estado actual → estado destino → quién puede hacerlo.
+ * rechazada, completada y cancelada son finales.
+ */
+export const TRANSICIONES: Record<EstadoBooking, Partial<Record<EstadoBooking, Actor[]>>> = {
+    pendiente: {
+        aceptada: ['proveedor', 'admin'],
+        rechazada: ['proveedor', 'admin'],
+        cancelada: ['cliente', 'admin']
+    },
+    aceptada: {
+        completada: ['proveedor', 'admin'],
+        cancelada: ['cliente', 'admin']
+    },
+    rechazada: {},
+    completada: {},
+    cancelada: {}
+};
+
+// Estados a los que `actores` pueden mover una booking que está en `estado`
+export const transicionesPermitidas = (estado: EstadoBooking, actores: Set<Actor>): EstadoBooking[] =>
+    (Object.entries(TRANSICIONES[estado] ?? {}) as [EstadoBooking, Actor[] | undefined][])
+        .filter(([, quien]) => quien?.some((actor) => actores.has(actor)))
+        .map(([destino]) => destino);
+
+// Campos de detalle: solo el cliente (o admin) y solo mientras está pendiente
+export const CAMPOS_DETALLE = ['descripcion', 'direccion', 'fechaProgramada'] as const;
+
+export const puedeEditarDetalle = (estado: EstadoBooking, actores: Set<Actor>) =>
+    estado === 'pendiente' && (actores.has('cliente') || actores.has('admin'));
+
+export interface BookingChanges {
+    estado?: EstadoBooking | undefined;
+    descripcion?: string | undefined;
+    direccion?: string | undefined;
+    fechaProgramada?: Date | undefined;
+}
+
+export type UpdateBookingResult =
+    | { ok: true; booking: Awaited<ReturnType<typeof bookingModel.findOne>> & object }
+    | { ok: false; reason: 'NOT_FOUND' }
+    | { ok: false; reason: 'DETAIL_LOCKED' }
+    | { ok: false; reason: 'TRANSITION'; estadoActual: EstadoBooking; estadoNuevo: EstadoBooking; permitidas: EstadoBooking[] };
+
+/*
+ * Aplica cambios de detalle y/o de estado con las reglas de arriba, guarda, popula y
+ * notifica (Socket.IO + correo). No lanza por reglas de negocio: devuelve el motivo.
+ */
+export const updateBooking = async (bookingId: string, user: SessionUser, cambios: BookingChanges): Promise<UpdateBookingResult> => {
+    const acceso = await loadBookingWithAccess(bookingId, user);
+    if (!acceso) return { ok: false, reason: 'NOT_FOUND' };
+
+    const { booking, actores } = acceso;
+    const estadoActual = booking.estado as EstadoBooking;
+
+    // 1) Cambios de detalle
+    const camposDetalle = CAMPOS_DETALLE.filter((campo) => cambios[campo] !== undefined);
+    if (camposDetalle.length > 0) {
+        if (!puedeEditarDetalle(estadoActual, actores)) return { ok: false, reason: 'DETAIL_LOCKED' };
+        for (const campo of camposDetalle) booking.set(campo, cambios[campo]);
+    }
+
+    // 2) Cambio de estado
+    const estadoNuevo = cambios.estado;
+    if (estadoNuevo !== undefined) {
+        const permitidas = transicionesPermitidas(estadoActual, actores);
+        if (!permitidas.includes(estadoNuevo)) {
+            return { ok: false, reason: 'TRANSITION', estadoActual, estadoNuevo, permitidas };
+        }
+        booking.estado = estadoNuevo;
+    }
+
+    await booking.save();
+    const populated = await booking.populate(BOOKING_POPULATE);
+    notifyBookingStatusChange(populated, estadoActual); // correo al cliente si pasó a aceptada/completada
+    return { ok: true, booking: populated };
 };

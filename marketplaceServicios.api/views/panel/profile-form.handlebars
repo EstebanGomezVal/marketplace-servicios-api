@@ -1,0 +1,60 @@
+<div class="form-box" style="max-width: 640px;">
+    <h1>{{title}}</h1>
+    {{> flash}}
+    {{#if nuevo}}
+        <p class="muted" style="margin-bottom: 1rem;">El perfil es lo que ven los clientes de ti: con él puedes publicar servicios, subir fotos de tus trabajos y ubicarte en el mapa.</p>
+    {{/if}}
+
+    <form method="POST" action="{{#if nuevo}}/proveedores/nuevo{{else}}/proveedores/{{perfil._id}}/editar{{/if}}" novalidate>
+        {{#if esAdmin}}
+            <div class="field">
+                <label for="usuario">Usuario proveedor</label>
+                <select id="usuario" name="usuario" required>
+                    <option value="">Elige…</option>
+                    {{#each candidatos}}<option value="{{_id}}" {{#if (eq _id ../values.usuario)}}selected{{/if}}>{{nombre}} {{apellido}} — {{correo}}</option>{{/each}}
+                </select>
+                {{#if errors.usuario}}<p class="field-error">{{errors.usuario}}</p>{{/if}}
+                {{#unless candidatos.length}}<p class="muted">No hay usuarios con rol proveedor sin perfil. Cambia el rol de alguien en <a href="/admin">Admin</a>.</p>{{/unless}}
+            </div>
+        {{/if}}
+
+        <div class="field">
+            <label for="descripcion">Acerca de ti / tu negocio</label>
+            <textarea id="descripcion" name="descripcion" rows="4" required>{{values.descripcion}}</textarea>
+            {{#if errors.descripcion}}<p class="field-error">{{errors.descripcion}}</p>{{/if}}
+        </div>
+
+        <div class="field-row">
+            <div class="field" style="flex: 0 1 180px;">
+                <label for="experienciaAnios">Años de experiencia</label>
+                <input type="number" id="experienciaAnios" name="experienciaAnios" value="{{values.experienciaAnios}}" min="0" max="80" required>
+                {{#if errors.experienciaAnios}}<p class="field-error">{{errors.experienciaAnios}}</p>{{/if}}
+            </div>
+            <div class="field">
+                <label for="zonaCobertura">Zonas de cobertura (separadas por comas)</label>
+                <input type="text" id="zonaCobertura" name="zonaCobertura" value="{{values.zonaCobertura}}" placeholder="Guadalajara, Zapopan">
+                {{#if errors.zonaCobertura}}<p class="field-error">{{errors.zonaCobertura}}</p>{{/if}}
+            </div>
+        </div>
+
+        <div class="field field-check">
+            <input type="checkbox" id="disponible" name="disponible" {{#if values.disponible}}checked{{/if}}>
+            <label for="disponible">Disponible para nuevos trabajos</label>
+        </div>
+
+        <div class="actions">
+            <button type="submit" class="btn" style="width: auto;">{{#if nuevo}}Crear perfil{{else}}Guardar cambios{{/if}}</button>
+            <a href="{{#if nuevo}}/servicios{{else}}/proveedores/{{perfil._id}}{{/if}}" class="btn btn-secondary" style="width: auto;">Cancelar</a>
+        </div>
+    </form>
+
+    {{#unless nuevo}}
+        <section class="section danger-zone">
+            <h2>Eliminar perfil</h2>
+            <p class="muted">Se ocultan el perfil y <strong>todos sus servicios</strong>. Las solicitudes y reseñas existentes se conservan.</p>
+            <form method="POST" action="/proveedores/{{perfil._id}}/eliminar" onsubmit="return confirm('¿Eliminar el perfil y todos sus servicios?');" style="margin-top: 0.75rem;">
+                <button type="submit" class="btn btn-danger" style="width: auto;">Eliminar perfil de proveedor</button>
+            </form>
+        </section>
+    {{/unless}}
+</div>

@@ -2,12 +2,38 @@
     <a href="/servicios">&larr; Volver al listado</a>
 
     <div class="detail-box">
-        <span class="badge">{{servicio.categoria}}</span>
-        <h1>{{servicio.titulo}}</h1>
-        <div class="price-tag">${{servicio.precio}} ({{servicio.tipoPrecio}})</div>
+        <div class="page-head">
+            <div>
+                <span class="badge">{{servicio.categoria}}</span>
+                {{#if (eq servicio.activo false)}}<span class="badge badge-off">Inactivo (oculto del catálogo)</span>{{/if}}
+                <h1>{{servicio.titulo}}</h1>
+                <div style="margin-top: 0.4rem;">{{> rating rating=rating}}</div>
+            </div>
+            {{#if puedeEditar}}
+                <div class="actions">
+                    <a href="/servicios/{{servicio._id}}/editar" class="btn btn-secondary">Editar</a>
+                    <form method="POST" action="/servicios/{{servicio._id}}/estado" class="inline-form">
+                        {{#if (eq servicio.activo false)}}
+                            <input type="hidden" name="activo" value="true">
+                            <button type="submit" class="btn btn-secondary">Activar</button>
+                        {{else}}
+                            <input type="hidden" name="activo" value="false">
+                            <button type="submit" class="btn btn-secondary">Desactivar</button>
+                        {{/if}}
+                    </form>
+                    <form method="POST" action="/servicios/{{servicio._id}}/eliminar" class="inline-form"
+                          onsubmit="return confirm('¿Eliminar este servicio? Ya no aparecerá en el catálogo.');">
+                        <button type="submit" class="btn btn-danger">Eliminar</button>
+                    </form>
+                </div>
+            {{/if}}
+        </div>
 
-        <h3 style="margin-top: 1.5rem;">Descripción</h3>
-        <p style="margin-top: 0.5rem; color: #334155;">{{servicio.descripcion}}</p>
+        <div class="price-tag">{{dinero servicio.precio}} <span class="muted">({{servicio.tipoPrecio}})</span></div>
+
+        <h3 style="margin-top: 1rem;">Descripción</h3>
+        <p style="margin-top: 0.5rem; color: #334155; white-space: pre-line;">{{servicio.descripcion}}</p>
+        <p class="muted" style="margin-top: 0.75rem;">Publicado el {{fechaCorta servicio.createdAt}}{{#if (ne servicio.updatedAt servicio.createdAt)}} · actualizado el {{fechaCorta servicio.updatedAt}}{{/if}}</p>
 
         <section class="provider-section" id="solicitar">
             {{#if isOwner}}
@@ -58,33 +84,79 @@
             {{/if}}
         </section>
 
+        <section class="provider-section" id="resenas">
+            <h2>Reseñas</h2>
+            <p class="muted">Solo los clientes que contrataron este servicio y lo tienen como <strong>completado</strong> pueden calificarlo, desde <a href="/mis-solicitudes">Mis solicitudes</a>.</p>
+            {{#if reviews.length}}
+                <ul class="reviews">
+                    {{#each reviews}}
+                        <li class="review">
+                            <div class="review-head">
+                                <span>
+                                    <span class="stars" aria-label="{{calificacion}} de 5">{{stars calificacion}}</span>
+                                    <strong style="margin-left: 0.35rem;">{{usuario.nombre}} {{usuario.apellido}}</strong>
+                                    {{#if esAutor}}<span class="badge badge-owner" style="margin: 0 0 0 0.25rem;">Tu reseña</span>{{/if}}
+                                </span>
+                                <span class="muted">{{fechaCorta createdAt}}</span>
+                            </div>
+                            <p>{{comentario}}</p>
+                            {{#if puedeGestionar}}
+                                <div class="card-actions">
+                                    <a href="/resenas/{{_id}}/editar?volver=servicio" class="btn btn-secondary btn-sm">Editar</a>
+                                    <form method="POST" action="/resenas/{{_id}}/eliminar" class="inline-form" onsubmit="return confirm('¿Eliminar esta reseña?');">
+                                        <input type="hidden" name="volver" value="servicio">
+                                        <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                    </form>
+                                </div>
+                            {{/if}}
+                        </li>
+                    {{/each}}
+                </ul>
+            {{else}}
+                <p class="muted" style="margin-top: 0.75rem;">Este servicio todavía no tiene reseñas.</p>
+            {{/if}}
+        </section>
+
         <section class="provider-section">
-            <h2>Información del Proveedor</h2>
-            
+            <h2>Información del proveedor</h2>
+
             {{#if servicio.proveedor}}
-                <div style="margin-top: 1rem;">
-                    {{#if servicio.proveedor.usuario}}
-                        <p><strong>Nombre:</strong> {{servicio.proveedor.usuario.nombre}} {{servicio.proveedor.usuario.apellido}}</p>
-                        {{#if servicio.proveedor.usuario.telefono}}
-                            <p><strong>Teléfono:</strong> {{servicio.proveedor.usuario.telefono}}</p>
-                        {{/if}}
-                        {{#if servicio.proveedor.usuario.correo}}
-                            <p><strong>Correo:</strong> {{servicio.proveedor.usuario.correo}}</p>
-                        {{/if}}
+                <div class="profile-head" style="margin-top: 1rem;">
+                    {{#if servicio.proveedor.usuario.fotoPerfil}}
+                        <img class="avatar" src="{{safeUrl servicio.proveedor.usuario.fotoPerfil}}" alt="" referrerpolicy="no-referrer">
+                    {{else}}
+                        <span class="avatar" aria-hidden="true">{{servicio.proveedor.usuario.nombre.[0]}}</span>
                     {{/if}}
-
-                    <p style="margin-top: 0.5rem;"><strong>Acerca del proveedor:</strong> {{servicio.proveedor.descripcion}}</p>
-                    <p><strong>Años de experiencia:</strong> {{servicio.proveedor.experienciaAnios}}</p>
-
-                    {{#if servicio.proveedor.zonaCobertura.length}}
-                        <p style="margin-top: 0.5rem;"><strong>Zonas de cobertura:</strong></p>
-                        <ul style="margin-left: 1.5rem; margin-top: 0.25rem;">
-                            {{#each servicio.proveedor.zonaCobertura}}
-                                <li>{{this}}</li>
-                            {{/each}}
-                        </ul>
-                    {{/if}}
+                    <div>
+                        <a href="/proveedores/{{servicio.proveedor._id}}" style="font-weight: 700; font-size: 1.1rem;">{{servicio.proveedor.usuario.nombre}} {{servicio.proveedor.usuario.apellido}}</a>
+                        <div>{{> rating rating=ratingProveedor}}</div>
+                        {{#if (eq servicio.proveedor.disponible false)}}
+                            <span class="badge badge-warn">No disponible por ahora</span>
+                        {{else}}
+                            <span class="badge badge-ok">Disponible</span>
+                        {{/if}}
+                    </div>
                 </div>
+
+                <dl class="dl" style="margin-top: 1rem;">
+                    {{#if servicio.proveedor.usuario.ciudad}}<dt>Ciudad</dt><dd>{{servicio.proveedor.usuario.ciudad}}</dd>{{/if}}
+                    {{#if servicio.proveedor.usuario.telefono}}<dt>Teléfono</dt><dd>{{servicio.proveedor.usuario.telefono}}</dd>{{/if}}
+                    {{#if servicio.proveedor.usuario.correo}}<dt>Correo</dt><dd>{{servicio.proveedor.usuario.correo}}</dd>{{/if}}
+                    <dt>Experiencia</dt><dd>{{servicio.proveedor.experienciaAnios}} años</dd>
+                    {{#if servicio.proveedor.zonaCobertura.length}}<dt>Zonas</dt><dd>{{join servicio.proveedor.zonaCobertura ", "}}</dd>{{/if}}
+                    {{#if servicio.proveedor.ubicacion}}<dt>Ubicación</dt><dd>{{servicio.proveedor.ubicacion.displayName}}</dd>{{/if}}
+                </dl>
+                <p style="margin-top: 0.75rem; color: #334155;">{{servicio.proveedor.descripcion}}</p>
+
+                {{#if fotos.length}}
+                    <h3 style="margin-top: 1.25rem;">Trabajos realizados</h3>
+                    <div class="gallery">
+                        {{#each fotos}}
+                            <figure><a href="/api/files/{{_id}}/download" target="_blank" rel="noopener"><img src="{{url}}" alt="Trabajo del proveedor" loading="lazy"></a></figure>
+                        {{/each}}
+                    </div>
+                {{/if}}
+                <p style="margin-top: 1rem;"><a href="/proveedores/{{servicio.proveedor._id}}">Ver perfil completo y otros servicios &rarr;</a></p>
             {{else}}
                 <p style="color: var(--text-muted); margin-top: 0.5rem;">Información del proveedor no disponible.</p>
             {{/if}}

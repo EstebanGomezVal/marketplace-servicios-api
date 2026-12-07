@@ -1,8 +1,11 @@
 <nav>
     <a href="/servicios">Servicios</a>
+    <a href="/proveedores">Proveedores</a>
     {{#if currentUser}}
-        <a href="/mis-solicitudes">{{#if (eq currentUser.rol "proveedor")}}Solicitudes recibidas{{else}}Mis solicitudes{{/if}}</a>
-        <span class="nav-user">Hola, {{currentUser.nombre}}{{#if (eq currentUser.rol "proveedor")}} (proveedor){{/if}}{{#if (eq currentUser.rol "admin")}} (admin){{/if}}</span>
+        <a href="/mis-solicitudes">{{#if (eq currentUser.rol "proveedor")}}Solicitudes recibidas{{else if (eq currentUser.rol "admin")}}Solicitudes{{else}}Mis solicitudes{{/if}}</a>
+        {{#if (eq currentUser.rol "proveedor")}}<a href="/panel">Mi panel</a>{{/if}}
+        {{#if (eq currentUser.rol "admin")}}<a href="/admin">Admin</a>{{/if}}
+        <a href="/mi-cuenta" class="nav-user">Hola, {{currentUser.nombre}}{{#if (eq currentUser.rol "proveedor")}} (proveedor){{/if}}{{#if (eq currentUser.rol "admin")}} (admin){{/if}}</a>
         <form method="POST" action="/logout" class="inline-form">
             <button type="submit" class="link-button">Cerrar sesión</button>
         </form>

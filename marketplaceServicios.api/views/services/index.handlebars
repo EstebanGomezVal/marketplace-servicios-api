@@ -1,15 +1,58 @@
 <div>
-    <h1>Servicios Disponibles</h1>
+    <div class="page-head">
+        <h1>Servicios disponibles</h1>
+        {{#if currentUser}}
+            {{#if (or (eq currentUser.rol "proveedor") (eq currentUser.rol "admin"))}}
+                <a href="/servicios/nuevo" class="btn">+ Publicar servicio</a>
+            {{/if}}
+        {{/if}}
+    </div>
+
+    <form method="GET" action="/servicios" class="filters" role="search">
+        <div class="field" style="flex: 2 1 220px;">
+            <label for="q">Buscar</label>
+            <input type="search" id="q" name="q" value="{{filtros.q}}" placeholder="Ej. fuga, contactos, jardín…" maxlength="100">
+        </div>
+        <div class="field">
+            <label for="categoria">Categoría</label>
+            <select id="categoria" name="categoria">
+                <option value="">Todas</option>
+                {{#each categorias}}<option value="{{this}}" {{#if (eq this ../filtros.categoria)}}selected{{/if}}>{{this}}</option>{{/each}}
+            </select>
+        </div>
+        <div class="field">
+            <label for="tipoPrecio">Tipo de precio</label>
+            <select id="tipoPrecio" name="tipoPrecio">
+                <option value="">Cualquiera</option>
+                {{#each tiposPrecio}}<option value="{{this}}" {{#if (eq this ../filtros.tipoPrecio)}}selected{{/if}}>{{this}}</option>{{/each}}
+            </select>
+        </div>
+        <div class="field">
+            <label for="orden">Ordenar por</label>
+            <select id="orden" name="orden">
+                {{#each ordenes}}<option value="{{value}}" {{#if (eq value ../filtros.orden)}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+        </div>
+        <div class="field field-check" style="flex: 0 1 auto; align-self: center;">
+            <input type="checkbox" id="disponibles" name="disponibles" value="1" {{#if filtros.soloDisponibles}}checked{{/if}}>
+            <label for="disponibles">Solo proveedores disponibles</label>
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn">Filtrar</button>
+            {{#if hayFiltros}}<a href="/servicios" class="btn btn-secondary">Limpiar</a>{{/if}}
+        </div>
+    </form>
 
     {{#if servicios.length}}
-        <div class="card-grid">
+        <p class="muted" style="margin-top: 1rem;">{{servicios.length}} servicio(s)</p>
+        <div class="card-grid" style="margin-top: 0.5rem;">
             {{#each servicios}}
                 {{> service-card}}
             {{/each}}
         </div>
     {{else}}
         <div class="empty-state">
-            <p>No hay servicios disponibles en este momento.</p>
+            <p>{{#if hayFiltros}}Ningún servicio coincide con los filtros.{{else}}No hay servicios disponibles en este momento.{{/if}}</p>
         </div>
     {{/if}}
 </div>

@@ -1,0 +1,47 @@
+<div>
+    <div class="page-head">
+        <h1>Proveedores</h1>
+        {{#if currentUser}}{{#if (eq currentUser.rol "admin")}}<a href="/proveedores/nuevo" class="btn">+ Crear perfil de proveedor</a>{{/if}}{{/if}}
+    </div>
+
+    <form method="GET" action="/proveedores" class="filters" role="search">
+        <div class="field" style="flex: 3 1 260px;">
+            <label for="q">Buscar por nombre, ciudad o zona</label>
+            <input type="search" id="q" name="q" value="{{q}}" maxlength="100">
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn">Buscar</button>
+            {{#if q}}<a href="/proveedores" class="btn btn-secondary">Limpiar</a>{{/if}}
+        </div>
+    </form>
+
+    {{#if proveedores.length}}
+        <div class="card-grid">
+            {{#each proveedores}}
+                <div class="card">
+                    <div>
+                        <div class="profile-head">
+                            {{#if usuario.fotoPerfil}}
+                                <img class="avatar" src="{{safeUrl usuario.fotoPerfil}}" alt="" referrerpolicy="no-referrer">
+                            {{else}}
+                                <span class="avatar" aria-hidden="true">{{usuario.nombre.[0]}}</span>
+                            {{/if}}
+                            <div>
+                                <h2 style="font-size: 1.1rem;">{{usuario.nombre}} {{usuario.apellido}}</h2>
+                                {{> rating rating=rating}}
+                            </div>
+                        </div>
+                        <p class="meta">
+                            {{#if usuario.ciudad}}{{usuario.ciudad}} · {{/if}}{{experienciaAnios}} años de experiencia · {{totalServicios}} servicio(s)
+                        </p>
+                        {{#if zonaCobertura.length}}<p class="meta">Zonas: {{join zonaCobertura ", "}}</p>{{/if}}
+                        {{#if (eq disponible false)}}<span class="badge badge-warn" style="margin-top: 0.5rem;">No disponible</span>{{else}}<span class="badge badge-ok" style="margin-top: 0.5rem;">Disponible</span>{{/if}}
+                    </div>
+                    <a href="/proveedores/{{_id}}" class="btn" style="margin-top: 0.75rem;">Ver perfil</a>
+                </div>
+            {{/each}}
+        </div>
+    {{else}}
+        <div class="empty-state"><p>{{#if q}}Ningún proveedor coincide con la búsqueda.{{else}}Aún no hay proveedores registrados.{{/if}}</p></div>
+    {{/if}}
+</div>
