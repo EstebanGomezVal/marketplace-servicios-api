@@ -8,7 +8,7 @@ import {
     INVALID_CREDENTIALS_ERROR,
     RegisterUserData
 } from '../services/auth.service';
-import { TOKEN_COOKIE, tokenCookieOptions, safeNext } from '../middleware/view-session.middleware';
+import { TOKEN_COOKIE, tokenCookieOptions, clearTokenCookieOptions, safeNext } from '../middleware/view-session.middleware';
 type FieldErrors = Record<string, string>;
 
 const toFieldErrors = (error: ZodError): FieldErrors => {
@@ -122,6 +122,6 @@ export const registerSubmit = async (req: Request, res: Response) => {
 // logout
 
 export const logoutSubmit = (_req: Request, res: Response) => {
-    res.clearCookie(TOKEN_COOKIE, { httpOnly: true, sameSite: 'lax' });
+    res.clearCookie(TOKEN_COOKIE, clearTokenCookieOptions);
     res.redirect('/servicios');
 };

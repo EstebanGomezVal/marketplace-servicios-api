@@ -1,0 +1,215 @@
+name: CI
+
+# Verificación en push y pull_request a main (y develop, si se crea).
+# verify / smoke / docker no usan secretos: MongoDB es un contenedor efímero del propio job
+# y el JWT_SECRET se genera al vuelo en cada ejecución (nunca se guarda ni se imprime).
+# El único secreto es RENDER_DEPLOY_HOOK, y solo lo usa el job deploy (push a main).
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: marketplaceServicios.api
+
+jobs:
+  verify:
+    name: Verify (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: marketplaceServicios.api/.nvmrc
+          cache: npm
+          cache-dependency-path: marketplaceServicios.api/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # No hay linter configurado todavía: --if-present lo salta sin fallar
+      - name: Lint (si existe)
+        run: npm run lint --if-present
+
+      # "npm test" sigue siendo el placeholder de npm (siempre sale con 1).
+      # Se salta solo mientras sea ese placeholder; en cuanto haya tests reales, corren y bloquean.
+      - name: Test (si hay tests reales)
+        run: |
+          TEST_SCRIPT="$(node -p "require('./package.json').scripts?.test ?? ''")"
+          if [ -z "$TEST_SCRIPT" ] || echo "$TEST_SCRIPT" | grep -q 'no test specified'; then
+            echo "::notice::Sin tests automatizados (npm test es el placeholder); se omite."
+          else
+            npm test
+          fi
+
+      - name: Build
+        run: npm run build
+
+  smoke:
+    name: Smoke test (seed + servidor compilado)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: verify
+
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/marketplace_ci
+      MAIL_DISABLED: 'true'
+      LOG_LEVEL: warn
+      PORT: '3000'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: marketplaceServicios.api/.nvmrc
+          cache: npm
+          cache-dependency-path: marketplaceServicios.api/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Auditoría de dependencias de producción (critical)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Generar JWT_SECRET efímero
+        run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Seed (desde dist)
+        run: npm run seed:dist
+
+      - name: Smoke test del servidor compilado
+        env:
+          NODE_ENV: production
+        run: |
+          node dist/index.js > server.log 2>&1 &
+          PID=$!
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health/ready > /dev/null; then break; fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:3000/health
+          echo
+          curl -fsS http://127.0.0.1:3000/health/ready
+          echo
+          curl -fsS -o /dev/null http://127.0.0.1:3000/docs/openapi.json
+          curl -fsS -o /dev/null http://127.0.0.1:3000/servicios
+          # Un endpoint de API inexistente debe responder JSON 404, no tumbar el server
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/no-existe)" = "404"
+
+          # Apagado ordenado: SIGTERM debe terminar con código 0
+          kill -TERM "$PID"
+          wait "$PID"
+
+      - name: Log del servidor (si falló)
+        if: failure()
+        run: cat server.log || true
+
+  docker:
+    name: Imagen Docker (build, sin push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build (sin push)
+        uses: docker/build-push-action@v6
+        with:
+          context: marketplaceServicios.api
+          push: false
+          load: true
+          tags: marketplace-servicios-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: La imagen no contiene .env
+        run: |
+          if docker run --rm --entrypoint sh marketplace-servicios-api:ci -c 'ls -a /app' | grep -qx '.env'; then
+            echo "::error::La imagen incluye un archivo .env"; exit 1
+          fi
+
+      - name: Sin variables obligatorias, la imagen sale con código 1
+        run: |
+          set +e
+          docker run --rm marketplace-servicios-api:ci
+          code=$?
+          test "$code" = "1"
+
+  deploy:
+    name: Deploy a Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: verify
+    # Solo push a main (nunca en pull_request, develop ni ejecución manual)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Un deploy a la vez; si llega otro push mientras tanto, espera (no cancela el que corre)
+    concurrency:
+      group: deploy-render-production
+      cancel-in-progress: false
+    environment:
+      name: production
+    # Sin checkout: la carpeta marketplaceServicios.api no existe aquí
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      # No hace checkout ni build: Render construye desde el repo (Build Command del servicio).
+      # La URL del hook es secreta: GitHub la enmascara en los logs y aquí nunca se imprime
+      # (sin set -x, sin echo, curl en modo silencioso; solo se muestra el id del deploy).
+      - name: Disparar Deploy Hook de Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Falta el secret RENDER_DEPLOY_HOOK (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+          status=$(curl -sS -o response.json -w '%{http_code}' -X POST "$RENDER_DEPLOY_HOOK" 2>curl-error.log) || {
+            echo "::error::No se pudo contactar el Deploy Hook de Render (error de red)."
+            exit 1
+          }
+
+          if [ "${status:0:1}" != "2" ]; then
+            echo "::error::Render respondió HTTP $status al Deploy Hook."
+            exit 1
+          fi
+
+          deploy_id=$(node -e "try{console.log(require('./response.json').deploy?.id ?? '')}catch{console.log('')}")
+          echo "Deploy solicitado a Render (HTTP $status${deploy_id:+, id $deploy_id}) para ${GITHUB_SHA::7}."
+          echo "### Deploy a Render solicitado" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit \`${GITHUB_SHA::7}\`${deploy_id:+ · deploy \`$deploy_id\`}. Sigue el progreso en el dashboard de Render." >> "$GITHUB_STEP_SUMMARY"
+          rm -f response.json curl-error.log

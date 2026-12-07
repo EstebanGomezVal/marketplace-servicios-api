@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import usuarioModel from '../models/Usuario.model';
+import { TOKEN_COOKIE, tokenCookieOptions, clearTokenCookieOptions } from '../middleware/view-session.middleware';
 import {
   register,
   login as loginService,
@@ -36,11 +37,7 @@ export const login = async (req: Request, res: Response) => {
     const token = signToken(usuario);
 
     // Opcional: cookie
-    res.cookie?.('token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 1000 // 1h
-    });
+    res.cookie?.(TOKEN_COOKIE, token, tokenCookieOptions);
 
     res.status(httpStatus.SUCCESFUL).json({
       usuario, // sin password
@@ -57,7 +54,7 @@ export const login = async (req: Request, res: Response) => {
 };
 
 export const logout = (_req: Request, res: Response) => {
-  res.clearCookie?.('token');
+  res.clearCookie?.(TOKEN_COOKIE, clearTokenCookieOptions);
   res.status(httpStatus.SUCCESFUL).json({ message: 'Sesión cerrada' });
 };
 

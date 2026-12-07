@@ -4,6 +4,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy, Profile, VerifyCallback } from 'passport-google-oauth20';
 import usuarioModel from '../models/Usuario.model';
 import { moduleLogger } from './logger';
+import { apiPublicUrl, isProduction, secureCookies } from './runtime';
 
 const log = moduleLogger('auth');
 
@@ -14,7 +15,7 @@ const log = moduleLogger('auth');
  * Variables de entorno:
  *   GOOGLE_CLIENT_ID      (obligatoria)
  *   GOOGLE_CLIENT_SECRET  (obligatoria)
- *   GOOGLE_CALLBACK_URL   (opcional; por defecto http://localhost:<PORT>/api/auth/google/callback)
+ *   GOOGLE_CALLBACK_URL   (opcional; por defecto <API_PUBLIC_URL>/api/auth/google/callback)
  *
  * Si falta alguna obligatoria, el servidor arranca igual y Google queda desactivado.
  */
@@ -36,6 +37,7 @@ const cookieStateStore = {
         const state = crypto.randomBytes(24).toString('hex');
         req.res?.cookie(STATE_COOKIE, state, {
             httpOnly: true,
+            secure: secureCookies,
             sameSite: 'lax', // la vuelta desde Google es una navegación GET top-level
             maxAge: 10 * 60 * 1000,
             path: '/api/auth/google'
@@ -119,9 +121,12 @@ export const setupPassport = () => {
         return;
     }
 
-    const port = Number(process.env.PORT) || 3000;
     const callbackURL =
-        process.env.GOOGLE_CALLBACK_URL?.trim() || `http://localhost:${port}/api/auth/google/callback`;
+        process.env.GOOGLE_CALLBACK_URL?.trim() || `${apiPublicUrl()}/api/auth/google/callback`;
+
+    if (isProduction && /\/\/(localhost|127\.0\.0\.1)[:/]/.test(callbackURL)) {
+        log.warn({ callbackURL }, 'GOOGLE_CALLBACK_URL apunta a localhost en producción: Google redirigirá al usuario a su propia máquina');
+    }
 
     passport.use(
         new GoogleStrategy(

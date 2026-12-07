@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import { extractToken, resolveUserFromToken } from '../middleware/auth.middleware';
 import { loadBookingWithAccess } from '../services/bookings.service';
 import { moduleLogger } from '../config/logger';
+import { corsOptions, isTrustedRequestOrigin } from '../config/runtime';
 import {
     setIo,
     userRoom,
@@ -57,7 +58,18 @@ const unauthorized = (message: string) =>
 
 export const initRealtime = (httpServer: HttpServer) => {
     const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
-        cors: { origin: '*' } // igual que el API REST (cors() por defecto)
+        // Mismos orígenes que el API REST (CORS_ORIGINS, con credenciales)
+        cors: corsOptions,
+        // CORS no aplica al upgrade a WebSocket: se valida el Origin aquí para que otro sitio
+        // no pueda abrir un socket con la cookie del usuario. Sin Origin (Node, Postman) → permitido.
+        allowRequest: (req, callback) => {
+            const host = req.headers.host;
+            const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim()
+                || ((req.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http');
+            const ok = isTrustedRequestOrigin(req.headers.origin, host ? `${proto}://${host}` : undefined);
+            if (!ok) log.warn({ origin: req.headers.origin }, 'Socket rechazado: origen no permitido');
+            callback(ok ? null : 'ORIGIN_NOT_ALLOWED', ok);
+        }
     });
 
     io.use(async (socket, next) => {

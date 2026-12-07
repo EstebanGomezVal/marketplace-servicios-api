@@ -3,11 +3,13 @@ import passport, { isGoogleEnabled } from '../config/passport';
 import { signToken } from '../services/auth.service';
 import { TOKEN_COOKIE, tokenCookieOptions } from '../middleware/view-session.middleware';
 import { moduleLogger } from '../config/logger';
+import { frontendLink } from '../config/runtime';
 
 const log = moduleLogger('auth');
 
-const FAIL_REDIRECT = '/login?error=google';
-const SUCCESS_REDIRECT = '/servicios';
+// Absolutos: FRONTEND_URL si hay cliente externo; si no, APP_URL (vistas de este servidor)
+const FAIL_REDIRECT = frontendLink('/login?error=google');
+const SUCCESS_REDIRECT = frontendLink('/servicios');
 
 type GoogleUser = Parameters<typeof signToken>[0];
 

@@ -1,0 +1,17 @@
+# Nunca dentro de la imagen: secretos y artefactos locales
+.env
+.env.*
+!.env.example
+
+node_modules
+dist
+coverage
+*.log
+*.tsbuildinfo
+
+.git
+.gitignore
+.vscode
+.idea
+Dockerfile
+.dockerignore

@@ -1,5 +1,6 @@
 import nodemailer, { Transporter } from 'nodemailer';
 import { moduleLogger } from '../config/logger';
+import { frontendUrl } from '../config/runtime';
 
 const log = moduleLogger('mail');
 
@@ -114,8 +115,8 @@ export const sendMailInBackground = (message: MailMessage) => {
 
 /* Plantillas */
 
-export const appUrl = () =>
-    (process.env.APP_URL?.trim() || `http://localhost:${Number(process.env.PORT) || 3000}`).replace(/\/+$/, '');
+// Base de los enlaces de los correos: FRONTEND_URL → APP_URL → API_PUBLIC_URL (localhost solo en desarrollo)
+export const appUrl = frontendUrl;
 
 const escapeHtml = (s: string) =>
     s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

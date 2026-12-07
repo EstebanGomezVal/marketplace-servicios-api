@@ -3,6 +3,7 @@ import swaggerJSDoc from 'swagger-jsdoc';
 import { CATEGORIAS_VALIDAS, TIPOS_PRECIO_VALIDOS } from '../models/offering.model';
 import { ESTADOS_BOOKING } from '../models/Booking.model';
 import { moduleLogger } from '../config/logger';
+import { isProduction } from '../config/runtime';
 
 /*
  * OpenAPI 3 generado con swagger-jsdoc:
@@ -14,6 +15,16 @@ import { moduleLogger } from '../config/logger';
  */
 
 const log = moduleLogger('docs');
+
+// "Servers" de Swagger: el host actual, producción (API_PUBLIC_URL) si está definida, y local
+const buildServers = () => {
+    const servers: { url: string; description: string }[] = [{ url: '/api', description: 'Este servidor (mismo host que /docs)' }];
+    const publicUrl = process.env.API_PUBLIC_URL?.trim().replace(/\/+$/, '');
+    if (publicUrl) servers.push({ url: `${publicUrl}/api`, description: 'Producción (API_PUBLIC_URL)' });
+    // En producción no se anuncia localhost (no sirve a quien abre /docs desde fuera)
+    if (!isProduction) servers.push({ url: `http://localhost:${Number(process.env.PORT) || 3000}/api`, description: 'Local' });
+    return servers;
+};
 
 const objectId = { type: 'string', pattern: '^[0-9a-fA-F]{24}$', example: '6af4fe5e8be23a12cb240aac' };
 const timestamps = {
@@ -63,10 +74,12 @@ const definition: swaggerJSDoc.OAS3Definition = {
             '',
             '**Servicios externos:** `POST /suppliers/{id}/geocode` usa Nominatim. Falla → `EXTERNAL_SERVICE_ERROR` con 503 (timeout/caído/429/5xx) o 502 (respuesta inválida).',
             '',
-            '**Tiempo real:** Socket.IO en el mismo host (`booking:created`, `booking:updated`, `booking:join`). No es REST, por eso no aparece aquí: ver README → Tiempo real.'
+            '**Tiempo real:** Socket.IO en el mismo host, path `/socket.io/` (`wss://` en producción; `booking:created`, `booking:updated`, `booking:join`). No es REST, por eso no aparece aquí: ver README → Tiempo real.',
+            '',
+            '**Otro dominio:** el cliente debe estar en `CORS_ORIGINS` y enviar `credentials: "include"` (fetch) / `withCredentials: true` (axios, Socket.IO) para usar la cookie. Los POST/PUT/PATCH/DELETE desde un origen no permitido responden **403** `ORIGIN_NOT_ALLOWED`.'
         ].join('\n')
     },
-    servers: [{ url: '/api', description: 'Este servidor' }],
+    servers: buildServers(),
     tags: [
         { name: 'Auth', description: 'Registro, login, sesión y Google OAuth' },
         { name: 'Cuenta', description: 'Verificación de correo y recuperación de contraseña' },
