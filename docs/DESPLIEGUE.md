@@ -133,7 +133,7 @@ Usa un **bucket separado** (p. ej. `<proyecto>-prod`). La app escribe siempre en
 
 ## 8. Seed contra producción (solo para la demo)
 
-El seed crea 4 usuarios con la contraseña **pública** `Seed1234!`, **incluido un admin** (ver README → *Usuarios de prueba*). Córrelo solo si la entrega lo necesita, y sigue el punto 4 de este paso al terminar.
+El seed llena la app con 8 proveedores, 7 clientes, servicios, solicitudes y reseñas de demo. Todas esas cuentas `@seed.example.com` usan la contraseña **pública** `Seed1234!`, pero ninguna es admin: el admin es tu cuenta real (`SEED_ADMIN_EMAIL`, por defecto `estebangmzv@gmail.com`), que conserva su contraseña (ver README → *Usuarios de prueba*). Córrelo solo si la entrega lo necesita.
 
 1. En local, crea `marketplaceServicios.api/.env.production`. Lo ignoran `.gitignore` y `.dockerignore`: **nunca** lo subas. Lleva solo lo que el seed necesita, con los valores de **producción**:
    ```dotenv
@@ -153,8 +153,8 @@ El seed crea 4 usuarios con la contraseña **pública** `Seed1234!`, **incluido 
    cd ..
    ```
    Debe terminar con `Conectado a MongoDB` y sin errores. Si configuraste S3/R2, también muestra `Foto de ejemplo subida`.
-3. Usuarios disponibles: `admin@`, `cliente@`, `proveedor@` y `noverificado@seed.example.com`, todos con `Seed1234!`.
-4. Al terminar la revisión: borra `.env.production` y elimina los usuarios `@seed.example.com` en Atlas (*Browse Collections*, colección de usuarios). Como sus correos no existen, no se puede cambiar su contraseña con `/olvide-password`, y volver a correr el seed la restablece a `Seed1234!`. Un admin con contraseña publicada en el README no debe quedar en una base real.
+3. Usuarios disponibles: tu cuenta como admin, y `cliente@`, `proveedor@`, `noverificado@seed.example.com` y el resto de cuentas de demo con `Seed1234!`.
+4. Al terminar la revisión: borra `.env.production` y si no quieres que la demo quede pública, elimina los usuarios `@seed.example.com` en Atlas (*Browse Collections*, colección de usuarios). Ninguna de esas cuentas es admin, así que su contraseña pública solo permite actuar como cliente o proveedor de demo.
 
 ## 9. Pruebas en producción
 

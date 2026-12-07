@@ -66,6 +66,8 @@ La plantilla completa y comentada está en `marketplaceServicios.api/.env.exampl
 | `RESET_PASSWORD_TTL_MINUTES` | No | `30` | Vigencia del enlace para restablecer la contraseña |
 | `LOG_LEVEL` | No | `info` | `trace` … `fatal`, `silent` |
 | `SEED_ALLOW_PRODUCTION` | No | — | `true` permite `npm run seed` con `NODE_ENV=production` |
+| `SEED_ADMIN_EMAIL` | No | `estebangmzv@gmail.com` | Cuenta que el seed deja como admin |
+| `SEED_ADMIN_PASSWORD` | No | — | Fija la contraseña de ese admin (mín. 8). Sin ella conserva la que ya tenía |
 | **Nuevas (entrega 4)** | | | |
 | `AWS_REGION` | Para fotos | — (con R2: `auto`) | Región del bucket |
 | `S3_BUCKET` | Para fotos | — | Nombre del bucket privado |
@@ -164,23 +166,34 @@ Todo lo que guarda la base se ve y se gestiona desde las vistas Handlebars, sin 
 
 ## Usuarios de prueba
 
-`npm run seed` crea estos datos, o los actualiza si ya existen. Es idempotente, no borra nada y no envía correos.
+`npm run seed` llena la app con datos de demostración en la zona metropolitana de Guadalajara, o los actualiza si ya existen. Es idempotente (correrlo dos veces no duplica nada), no borra nada y no envía correos.
 
-| Correo | Contraseña | Rol | Correo verificado |
-|---|---|---|---|
-| `admin@seed.example.com` | `Seed1234!` | admin | Sí |
-| `cliente@seed.example.com` | `Seed1234!` | cliente | Sí |
-| `proveedor@seed.example.com` | `Seed1234!` | proveedor | Sí |
-| `noverificado@seed.example.com` | `Seed1234!` | cliente | **No** |
+**Admin:** la cuenta real `estebangmzv@gmail.com` (se cambia con `SEED_ADMIN_EMAIL`). Su contraseña **no** está en el repo:
+- Si la cuenta ya existe, el seed solo le pone `rol: admin` y la marca como verificada. Conserva su contraseña.
+- Si no existe, la crea con una contraseña aleatoria que nadie conoce. Para entrar usa *¿Olvidaste tu contraseña?* o *Continuar con Google*.
+- Con `SEED_ADMIN_PASSWORD` (mín. 8 caracteres, solo en tu `.env`) se fija la contraseña.
 
-Además crea:
-- Un perfil de proveedor para `proveedor@seed.example.com`.
-- Dos servicios suyos: **[Seed] Reparación de fugas** y **[Seed] Instalación eléctrica**.
-- Una booking **pendiente** de `cliente@seed.example.com` sobre *Reparación de fugas*, para probar el correo de "aceptada".
-- Una booking **completada** sobre *Instalación eléctrica* con su **reseña de 5 estrellas**, para que el catálogo muestre calificaciones.
-- **Si S3/R2 está configurado:** sube `seed/assets/trabajo-ejemplo.png` (PNG de 448 bytes) como foto del proveedor, con el mismo flujo que `POST /api/suppliers/:id/photos` (magic bytes, key `uuid.png`, metadatos en `files`). No la duplica si ya existe. Sin storage solo deja un warn y sigue; configúralo y vuelve a correr `npm run seed`.
+**Cuentas de demo**, todas con la contraseña `Seed1234!`:
 
-Volver a correr el seed restablece la contraseña, el rol y la verificación de esos 4 usuarios. Con `NODE_ENV=production` se niega a correr, salvo que `SEED_ALLOW_PRODUCTION=true`.
+| Correo | Rol | Qué tiene |
+|---|---|---|
+| `proveedor@seed.example.com` | proveedor | Pedro Hernández, plomero. 4 servicios, ubicación, foto de trabajo (si hay S3/R2) y solicitudes pendientes |
+| `jorge.electricista@seed.example.com` | proveedor | Electricidad, Zapopan |
+| `laura.carpinteria@seed.example.com` | proveedor | Carpintería, Tlaquepaque |
+| `mariana.limpieza@seed.example.com` | proveedor | Limpieza, Zapopan |
+| `raul.jardineria@seed.example.com` | proveedor | Jardinería, Tlajomulco. Tiene un servicio **inactivo** |
+| `arturo.construccion@seed.example.com` | proveedor | Construcción, Tonalá. Tiene una reseña de 2★ |
+| `daniela.tecnologia@seed.example.com` | proveedor | Tecnología, Guadalajara |
+| `fernando.reparaciones@seed.example.com` | proveedor | Línea blanca y cerrajería. **No disponible** y sin ubicación |
+| `cliente@seed.example.com` | cliente | Carla Ramírez. Solicitudes en varios estados y **una completada sin reseña** para probar calificar |
+| `sofia.martinez@`, `diego.lopez@`, `ana.garcia@`, `luis.hernandez@`, `valeria.castro@seed.example.com` | cliente | Historial de solicitudes y reseñas |
+| `noverificado@seed.example.com` | cliente | Correo **sin verificar**: no puede solicitar ni calificar |
+
+En total: 8 perfiles de proveedor, 28 servicios (27 activos) en las 8 categorías, 30 solicitudes (19 completadas, 4 pendientes, 3 aceptadas, 2 rechazadas y 2 canceladas) con fechas repartidas en los últimos 3 meses, y 18 reseñas de 2 a 5 estrellas.
+
+**Si S3/R2 está configurado:** sube `seed/assets/trabajo-ejemplo.png` (PNG de 448 bytes) como foto de Pedro, con el mismo flujo que `POST /api/suppliers/:id/photos` (magic bytes, key `uuid.png`, metadatos en `files`). No la duplica si ya existe. Sin storage solo deja un warn y sigue.
+
+Volver a correr el seed restablece la contraseña, el rol y la verificación de las cuentas `@seed.example.com`. Las solicitudes y reseñas que ya existen no se tocan. Con `NODE_ENV=production` se niega a correr, salvo que `SEED_ALLOW_PRODUCTION=true`.
 El dominio `@seed.example.com` no existe: los correos a esas cuentas solo se ven en Ethereal o Mailtrap.
 
 ## Documentación de la API (Swagger)
@@ -450,7 +463,7 @@ const ack = await socket.emitWithAck('booking:join', { bookingId: '665f…' }); 
 
 **Opción 1: `npm run socket:demo` (recomendada)**
 
-1. `npm run seed` (crea `cliente@seed…`, `proveedor@seed…` y el servicio *[Seed] Reparación de fugas*).
+1. `npm run seed` (crea `cliente@seed…`, `proveedor@seed…` y el servicio *Reparación de fugas de agua*).
 2. En una terminal: `npm run dev`.
 3. En otra terminal: `npm run socket:demo`.
 
@@ -470,7 +483,7 @@ Crea una booking nueva cada vez que corre (no toca la del seed). Con `npm run so
 2. *New → Socket.IO*, URL `http://localhost:3000`. En *Settings*, versión de cliente **v4**. En *Handshake → Auth* (o *Headers*: `Authorization: Bearer <token>`) agrega `{ "token": "<JWT>" }`.
 3. *Connect*. Sin token o con uno inválido verás el error `UNAUTHORIZED`.
 4. En *Events* agrega los listeners `booking:created` y `booking:updated`.
-5. Desde Swagger/otra pestaña, como cliente: `POST /api/bookings` con el servicio *[Seed] Reparación de fugas* → llega `booking:created`. Como proveedor: `PUT /api/bookings/:id { "estado": "aceptada" }` → llega `booking:updated`.
+5. Desde Swagger/otra pestaña, como cliente: `POST /api/bookings` con el servicio *Reparación de fugas de agua* → llega `booking:created`. Como proveedor: `PUT /api/bookings/:id { "estado": "aceptada" }` → llega `booking:updated`.
 6. Para `booking:join`: en *Message* escribe el evento `booking:join`, el cuerpo `{ "bookingId": "<id>" }` y activa *Ack*.
 
 ## Logs
@@ -739,7 +752,7 @@ Los enlaces de los correos salen en la consola como `vista previa: https://ether
 ### Interfaz web por rol
 
 **Visitante**
-- [ ] `/servicios`: buscar `fuga`, filtrar por *Electricidad*, ordenar por *Mejor calificados*. *Instalación eléctrica* muestra ★★★★★ 5 (1).
+- [ ] `/servicios`: buscar `fuga`, filtrar por *Electricidad*, ordenar por *Mejor calificados*. Las tarjetas muestran su promedio (p. ej. *Reparación de fugas de agua* ★★★★★ 5 (1)) y *Reparación de lavadoras* aparece como "No disponible".
 - [ ] Detalle de un servicio: reseñas, datos y fotos del proveedor, y enlace a su perfil.
 - [ ] `/proveedores` → perfil: servicios, zonas, mapa (si está ubicado) y reseñas.
 - [ ] `/panel`, `/admin` y `/servicios/nuevo` redirigen al login.
@@ -758,7 +771,7 @@ Los enlaces de los correos salen en la consola como `vista previa: https://ether
 - [ ] En una solicitud completada: elegir estrellas, escribir un comentario → **Publicar reseña**. El promedio del servicio cambia. Editar y eliminar la reseña.
 - [ ] `noverificado@seed.example.com` no puede solicitar ni calificar.
 
-**Admin** (`admin@seed.example.com`)
+**Admin** (`estebangmzv@gmail.com`)
 - [ ] `/admin` muestra los conteos, los usuarios, los proveedores, todos los servicios y las reseñas.
 - [ ] Cambiar el rol de un usuario de prueba a *proveedor* → aparece en `/proveedores/nuevo` para crearle un perfil.
 - [ ] No puede cambiar su propio rol ni eliminarse desde `/admin`.
