@@ -7,7 +7,7 @@ import { logger } from '../config/logger';
 /*
  * Demo de Socket.IO sin frontend (usa la API REST real + los usuarios del seed).
  *
- *   1. npm run seed        (usuarios cliente/proveedor y el servicio "[Seed] Reparación de fugas")
+ *   1. npm run seed        (usuarios cliente/proveedor y el servicio "Reparación de fugas de agua")
  *   2. npm run dev         (en otra terminal)
  *   3. npm run socket:demo
  *
@@ -31,7 +31,7 @@ const BASE_URL = (process.env.SOCKET_DEMO_URL ?? `http://localhost:${process.env
 const SEED_PASSWORD = 'Seed1234!';
 const PROVEEDOR = 'proveedor@seed.example.com';
 const CLIENTE = 'cliente@seed.example.com';
-const SEED_SERVICE = '[Seed] Reparación de fugas';
+const SEED_SERVICE = 'Reparación de fugas de agua';
 const LISTEN_ONLY = process.argv.includes('--listen');
 const EVENT_TIMEOUT_MS = 5000;
 
